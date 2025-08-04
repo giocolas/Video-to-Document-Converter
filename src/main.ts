@@ -1,6 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { Logger } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { EnvironmentVariables } from './main.env';
@@ -16,6 +16,15 @@ async function bootstrap() {
   const corsOrigins = configService.get<string>('CORS_ORIGINS', '*');
   const swaggerEnabled = configService.get<boolean>('SWAGGER_ENABLED', false);
   const swaggerUri = configService.get<string>('SWAGGER_URI', '/api/docs');
+
+  // Apply global validation pipe for DTOs
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true, // strip properties not in DTOs
+      transform: true, // transform payloads to be objects typed according to their DTO classes
+      forbidNonWhitelisted: true, // throw errors if properties not in DTOs are present
+    }),
+  );
 
   // Setup CORS if enabled
   if (corsEnabled) {
