@@ -2,19 +2,14 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { EnvironmentVariables } from './main.env';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  const configService = app.get(ConfigService);
+  const configService =
+    app.get<ConfigService<EnvironmentVariables>>(ConfigService);
   const port = configService.get<number>('PORT', 3000);
-
-  // Get environment and Swagger configuration
-  const nodeEnv = configService.get<string>('NODE_ENV', 'development');
-  const swaggerEnabled =
-    configService.get<string>(
-      'SWAGGER_ENABLED',
-      nodeEnv === 'development' ? 'true' : 'false',
-    ) === 'true';
+  const swaggerEnabled = configService.get<boolean>('SWAGGER_ENABLED', false);
   const swaggerUri = configService.get<string>('SWAGGER_URI', '/api/docs');
 
   // Setup Swagger documentation if enabled
