@@ -7,7 +7,7 @@ const config: Config = {
   transform: {
     '^.+\\.(t|j)s$': 'ts-jest',
   },
-  collectCoverageFrom: ['**/*.(t|j)s'],
+  collectCoverageFrom: ['**/*.(t|j)s', '!main.ts'],
   coverageDirectory: '../coverage',
   coveragePathIgnorePatterns: [
     '/node_modules/',
