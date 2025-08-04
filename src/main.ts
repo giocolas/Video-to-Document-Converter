@@ -1,16 +1,49 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { EnvironmentVariables } from './main.env';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  const logger = new Logger('Bootstrap');
+
   const configService =
     app.get<ConfigService<EnvironmentVariables>>(ConfigService);
   const port = configService.get<number>('PORT', 3000);
+  const corsEnabled = configService.get<boolean>('CORS_ENABLED', false);
+  const corsOrigins = configService.get<string>('CORS_ORIGINS', '*');
   const swaggerEnabled = configService.get<boolean>('SWAGGER_ENABLED', false);
   const swaggerUri = configService.get<string>('SWAGGER_URI', '/api/docs');
+
+  // Setup CORS if enabled
+  if (corsEnabled) {
+    const origins = corsOrigins === '*' ? '*' : corsOrigins.split(',');
+
+    // Show a warning if wildcard origins are used
+    if (corsOrigins === '*') {
+      // Using NestJS Logger for the warning message
+      logger.warn(`
+
+\x1b[41m\x1b[37m SECURITY WARNING \x1b[0m
+\x1b[33m┌────────────────────────────────────────────────────────────────────────┐\x1b[0m
+\x1b[33m│ You have configured CORS to allow requests from ANY origin (*)         │\x1b[0m
+\x1b[33m│ This is a significant security risk in production environments.        │\x1b[0m
+\x1b[33m│ It is strongly recommended to specify explicit allowed origins instead.│\x1b[0m
+\x1b[33m└────────────────────────────────────────────────────────────────────────┘\x1b[0m
+\x1b[33mLearn more: https://cheatsheetseries.owasp.org/cheatsheets/CORS_Security_Cheat_Sheet.html\x1b[0m
+\x1b[33m────────────────────────────────────────────────────────────────────────────\x1b[0m
+
+`);
+    }
+
+    app.enableCors({
+      origin: origins,
+      methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+      credentials: true,
+    });
+  }
 
   // Setup Swagger documentation if enabled
   if (swaggerEnabled) {
@@ -32,6 +65,8 @@ async function bootstrap() {
 }
 
 bootstrap().catch((err) => {
-  console.error('Failed to start application:', err);
+  const logger = new Logger('Bootstrap');
+  logger.error('Failed to start application:', err);
+
   process.exit(1);
 });

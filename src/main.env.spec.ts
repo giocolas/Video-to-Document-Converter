@@ -56,6 +56,68 @@ describe('Environment Validation Schema', () => {
     });
   });
 
+  describe('CORS_ENABLED', () => {
+    it('should accept boolean values', () => {
+      const trueResult = validationSchema.validate({
+        CORS_ENABLED: true,
+      });
+      expect(trueResult.error).toBeUndefined();
+      expect((trueResult.value as EnvironmentVariables).CORS_ENABLED).toBe(
+        true,
+      );
+
+      const falseResult = validationSchema.validate({
+        CORS_ENABLED: false,
+      });
+      expect(falseResult.error).toBeUndefined();
+      expect((falseResult.value as EnvironmentVariables).CORS_ENABLED).toBe(
+        false,
+      );
+    });
+
+    it('should reject non-boolean values', () => {
+      const result = validationSchema.validate({
+        CORS_ENABLED: 'yes',
+      });
+      expect(result.error).toBeDefined();
+      expect(result.error?.message).toContain(
+        '"CORS_ENABLED" must be a boolean',
+      );
+    });
+
+    it('should default to false when not provided', () => {
+      const result = validationSchema.validate({});
+      expect(result.error).toBeUndefined();
+      expect((result.value as EnvironmentVariables).CORS_ENABLED).toBe(false);
+    });
+  });
+
+  describe('CORS_ORIGINS', () => {
+    it('should accept string values', () => {
+      const result = validationSchema.validate({
+        CORS_ORIGINS: 'http://localhost:3000,https://example.com',
+      });
+      expect(result.error).toBeUndefined();
+      expect((result.value as EnvironmentVariables).CORS_ORIGINS).toBe(
+        'http://localhost:3000,https://example.com',
+      );
+    });
+
+    it('should accept wildcard *', () => {
+      const result = validationSchema.validate({
+        CORS_ORIGINS: '*',
+      });
+      expect(result.error).toBeUndefined();
+      expect((result.value as EnvironmentVariables).CORS_ORIGINS).toBe('*');
+    });
+
+    it('should default to * when not provided', () => {
+      const result = validationSchema.validate({});
+      expect(result.error).toBeUndefined();
+      expect((result.value as EnvironmentVariables).CORS_ORIGINS).toBe('*');
+    });
+  });
+
   describe('SWAGGER_ENABLED', () => {
     it('should accept boolean values', () => {
       const trueResult = validationSchema.validate({
@@ -117,6 +179,8 @@ describe('Environment Validation Schema', () => {
       const fullEnv: Partial<EnvironmentVariables> = {
         NODE_ENV: 'production',
         PORT: 5000,
+        CORS_ENABLED: true,
+        CORS_ORIGINS: 'http://localhost:5000,https://api.example.com',
         SWAGGER_ENABLED: false,
         SWAGGER_URI: '/docs',
       };
@@ -134,6 +198,8 @@ describe('Environment Validation Schema', () => {
       expect(result.value).toEqual({
         NODE_ENV: 'development',
         PORT: 3000,
+        CORS_ENABLED: false,
+        CORS_ORIGINS: '*',
         SWAGGER_ENABLED: true,
         SWAGGER_URI: '/api/docs',
       });
