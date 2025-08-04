@@ -1,4 +1,4 @@
-import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
+import { Controller, Get } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 
 @ApiTags('Health')
@@ -10,16 +10,9 @@ export class HealthController {
   @ApiOperation({ summary: 'Check API health' })
   @ApiResponse({ status: 200, description: 'API are healthy' })
   check() {
-    try {
-      return {
-        status: 'ok',
-        time: new Date().toISOString(),
-      };
-    } catch (error) {
-      throw new ServiceUnavailableException(
-        'Check initialization failed!',
-        (error as Error).message,
-      );
-    }
+    return {
+      status: 'ok',
+      time: new Date().toISOString(),
+    };
   }
 }
