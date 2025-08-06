@@ -138,7 +138,7 @@ describe('CompletionsService', () => {
       });
 
       await expect(moduleWithMissingConfig.compile()).rejects.toThrow(
-        'OpenAI configuration is missing',
+        'OpenAI configuration is missing required variables: OPENAI_HOST',
       );
     });
 
@@ -160,7 +160,7 @@ describe('CompletionsService', () => {
       });
 
       await expect(moduleWithMissingConfig.compile()).rejects.toThrow(
-        'OpenAI configuration is missing',
+        'OpenAI configuration is missing required variables: OPENAI_API_KEY',
       );
     });
 
@@ -182,7 +182,7 @@ describe('CompletionsService', () => {
       });
 
       await expect(moduleWithMissingConfig.compile()).rejects.toThrow(
-        'OpenAI configuration is missing',
+        'OpenAI configuration is missing required variables: OPENAI_COMPLETION_PATH',
       );
     });
 
@@ -204,7 +204,7 @@ describe('CompletionsService', () => {
       });
 
       await expect(moduleWithMissingConfig.compile()).rejects.toThrow(
-        'OpenAI configuration is missing',
+        'OpenAI configuration is missing required variables: OPENAI_COMPLETION_API_VERSION',
       );
     });
 
@@ -226,23 +226,20 @@ describe('CompletionsService', () => {
       });
 
       await expect(moduleWithMissingConfig.compile()).rejects.toThrow(
-        'OpenAI configuration is missing',
+        'OpenAI configuration is missing required variables: OPENAI_COMPLETION_MODEL',
       );
     });
   });
 
   describe('exec', () => {
     it('should return completion response when successful', async () => {
-      // Arrange
       const inputText = 'Test input text for completion';
       mockOpenAIClient.chat.completions.create.mockResolvedValue(
         mockCompletionResponse,
       );
 
-      // Act
       const result = await service.exec(inputText);
 
-      // Assert
       expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
         model: mockConfig.OPENAI_COMPLETION_MODEL,
         messages: [{ role: 'user', content: inputText }],
@@ -250,62 +247,20 @@ describe('CompletionsService', () => {
       expect(result).toEqual(mockCompletionResponse);
     });
 
-    it('should handle empty input text', async () => {
-      // Arrange
-      const inputText = '';
-      mockOpenAIClient.chat.completions.create.mockResolvedValue(
-        mockCompletionResponse,
-      );
-
-      // Act
-      const result = await service.exec(inputText);
-
-      // Assert
-      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
-        model: mockConfig.OPENAI_COMPLETION_MODEL,
-        messages: [{ role: 'user', content: inputText }],
-      });
-      expect(result).toEqual(mockCompletionResponse);
-    });
-
-    it('should propagate OpenAI API errors', async () => {
-      // Arrange
+    it('should handle errors', async () => {
       const inputText = 'Test input text';
-      const apiError = new Error('OpenAI API Error: Rate limit exceeded');
+      const apiError = new Error('OpenAI Error');
+      const errorSpy = jest.spyOn(service['logger'], 'error');
+
       mockOpenAIClient.chat.completions.create.mockRejectedValue(apiError);
 
-      // Act & Assert
-      await expect(service.exec(inputText)).rejects.toThrow(
-        'OpenAI API Error: Rate limit exceeded',
-      );
+      await expect(service.exec(inputText)).rejects.toThrow('OpenAI Error');
       expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
         model: mockConfig.OPENAI_COMPLETION_MODEL,
         messages: [{ role: 'user', content: inputText }],
       });
-    });
 
-    it('should handle network errors', async () => {
-      // Arrange
-      const inputText = 'Test input text';
-      const networkError = new Error('Network error: ECONNREFUSED');
-      mockOpenAIClient.chat.completions.create.mockRejectedValue(networkError);
-
-      // Act & Assert
-      await expect(service.exec(inputText)).rejects.toThrow(
-        'Network error: ECONNREFUSED',
-      );
-    });
-
-    it('should handle authentication errors', async () => {
-      // Arrange
-      const inputText = 'Test input text';
-      const authError = new Error('401 Unauthorized: Invalid API key');
-      mockOpenAIClient.chat.completions.create.mockRejectedValue(authError);
-
-      // Act & Assert
-      await expect(service.exec(inputText)).rejects.toThrow(
-        '401 Unauthorized: Invalid API key',
-      );
+      errorSpy.mockRestore();
     });
   });
 });

@@ -30,10 +30,9 @@ export class CompletionsService {
       if (!apiVersion) missingVars.push('OPENAI_COMPLETION_API_VERSION');
       if (!model) missingVars.push('OPENAI_COMPLETION_MODEL');
 
-      this.logger.error(
+      throw new Error(
         `OpenAI configuration is missing required variables: ${missingVars.join(', ')}`,
       );
-      throw new Error('OpenAI configuration is missing');
     }
 
     this.client = new OpenAI({
@@ -67,8 +66,7 @@ export class CompletionsService {
 
       return response as ChatCompletion;
     } catch (error) {
-      this.logger.error('Error during completion request');
-      throw error;
+      throw new Error(`Error during completion request: ${error}`);
     }
   }
 }

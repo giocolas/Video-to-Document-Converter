@@ -30,10 +30,9 @@ export class EmbeddingsService {
       if (!apiVersion) missingVars.push('OPENAI_EMBEDDINGS_API_VERSION');
       if (!model) missingVars.push('OPENAI_EMBEDDINGS_MODEL');
 
-      this.logger.error(
+      throw new Error(
         `OpenAI configuration is missing required variables: ${missingVars.join(', ')}`,
       );
-      throw new Error('OpenAI configuration is missing');
     }
 
     this.client = new OpenAI({
@@ -67,8 +66,7 @@ export class EmbeddingsService {
 
       return response;
     } catch (error) {
-      this.logger.error('Error during embeddings request', error);
-      throw error;
+      throw new Error(`Error during embeddings request: ${error}`);
     }
   }
 }

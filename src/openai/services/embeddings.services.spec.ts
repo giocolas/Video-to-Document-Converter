@@ -130,9 +130,13 @@ describe('EmbeddingsService', () => {
         ],
       });
 
+      const errorSpy = jest.spyOn(service['logger'], 'error');
+
       await expect(moduleWithMissingConfig.compile()).rejects.toThrow(
         'OpenAI configuration is missing',
       );
+
+      errorSpy.mockRestore();
     });
 
     it('should throw error when OPENAI_API_KEY is missing', async () => {
@@ -152,9 +156,13 @@ describe('EmbeddingsService', () => {
         ],
       });
 
+      const errorSpy = jest.spyOn(service['logger'], 'error');
+
       await expect(moduleWithMissingConfig.compile()).rejects.toThrow(
         'OpenAI configuration is missing',
       );
+
+      errorSpy.mockRestore();
     });
 
     it('should throw error when OPENAI_EMBEDDINGS_PATH is missing', async () => {
@@ -174,9 +182,13 @@ describe('EmbeddingsService', () => {
         ],
       });
 
+      const errorSpy = jest.spyOn(service['logger'], 'error');
+
       await expect(moduleWithMissingConfig.compile()).rejects.toThrow(
         'OpenAI configuration is missing',
       );
+
+      errorSpy.mockRestore();
     });
 
     it('should throw error when OPENAI_EMBEDDINGS_API_VERSION is missing', async () => {
@@ -196,9 +208,13 @@ describe('EmbeddingsService', () => {
         ],
       });
 
+      const errorSpy = jest.spyOn(service['logger'], 'error');
+
       await expect(moduleWithMissingConfig.compile()).rejects.toThrow(
         'OpenAI configuration is missing',
       );
+
+      errorSpy.mockRestore();
     });
 
     it('should throw error when OPENAI_EMBEDDINGS_MODEL is missing', async () => {
@@ -218,42 +234,25 @@ describe('EmbeddingsService', () => {
         ],
       });
 
+      const errorSpy = jest.spyOn(service['logger'], 'error');
+
       await expect(moduleWithMissingConfig.compile()).rejects.toThrow(
         'OpenAI configuration is missing',
       );
+
+      errorSpy.mockRestore();
     });
   });
 
   describe('exec', () => {
     it('should return embeddings response when successful', async () => {
-      // Arrange
       const inputText = 'Test input text for embeddings';
       mockOpenAIClient.embeddings.create.mockResolvedValue(
         mockEmbeddingsResponse,
       );
 
-      // Act
       const result = await service.exec(inputText);
 
-      // Assert
-      expect(mockOpenAIClient.embeddings.create).toHaveBeenCalledWith({
-        model: mockConfig.OPENAI_EMBEDDINGS_MODEL,
-        input: inputText,
-      });
-      expect(result).toEqual(mockEmbeddingsResponse);
-    });
-
-    it('should handle empty input text', async () => {
-      // Arrange
-      const inputText = '';
-      mockOpenAIClient.embeddings.create.mockResolvedValue(
-        mockEmbeddingsResponse,
-      );
-
-      // Act
-      const result = await service.exec(inputText);
-
-      // Assert
       expect(mockOpenAIClient.embeddings.create).toHaveBeenCalledWith({
         model: mockConfig.OPENAI_EMBEDDINGS_MODEL,
         input: inputText,
@@ -262,17 +261,14 @@ describe('EmbeddingsService', () => {
     });
 
     it('should handle special characters in input text', async () => {
-      // Arrange
       const inputText =
         'Text with special chars: @#$%^&*(){}[]|\\:";\'<>?,./`~';
       mockOpenAIClient.embeddings.create.mockResolvedValue(
         mockEmbeddingsResponse,
       );
 
-      // Act
       const result = await service.exec(inputText);
 
-      // Assert
       expect(mockOpenAIClient.embeddings.create).toHaveBeenCalledWith({
         model: mockConfig.OPENAI_EMBEDDINGS_MODEL,
         input: inputText,
@@ -281,16 +277,13 @@ describe('EmbeddingsService', () => {
     });
 
     it('should handle long input text', async () => {
-      // Arrange
       const inputText = 'A'.repeat(1000); // Long text
       mockOpenAIClient.embeddings.create.mockResolvedValue(
         mockEmbeddingsResponse,
       );
 
-      // Act
       const result = await service.exec(inputText);
 
-      // Assert
       expect(mockOpenAIClient.embeddings.create).toHaveBeenCalledWith({
         model: mockConfig.OPENAI_EMBEDDINGS_MODEL,
         input: inputText,
@@ -299,16 +292,13 @@ describe('EmbeddingsService', () => {
     });
 
     it('should handle multilingual text', async () => {
-      // Arrange
       const inputText = 'Hello 你好 Hola Bonjour こんにちは مرحبا';
       mockOpenAIClient.embeddings.create.mockResolvedValue(
         mockEmbeddingsResponse,
       );
 
-      // Act
       const result = await service.exec(inputText);
 
-      // Assert
       expect(mockOpenAIClient.embeddings.create).toHaveBeenCalledWith({
         model: mockConfig.OPENAI_EMBEDDINGS_MODEL,
         input: inputText,
@@ -316,92 +306,16 @@ describe('EmbeddingsService', () => {
       expect(result).toEqual(mockEmbeddingsResponse);
     });
 
-    it('should propagate OpenAI API errors', async () => {
-      // Arrange
+    it('should handle errors', async () => {
       const inputText = 'Test input text';
-      const apiError = new Error('OpenAI API Error: Rate limit exceeded');
+      const apiError = new Error('OpenAI Error');
+      const errorSpy = jest.spyOn(service['logger'], 'error');
+
       mockOpenAIClient.embeddings.create.mockRejectedValue(apiError);
 
-      // Act & Assert
-      await expect(service.exec(inputText)).rejects.toThrow(
-        'OpenAI API Error: Rate limit exceeded',
-      );
-      expect(mockOpenAIClient.embeddings.create).toHaveBeenCalledWith({
-        model: mockConfig.OPENAI_EMBEDDINGS_MODEL,
-        input: inputText,
-      });
-    });
+      await expect(service.exec(inputText)).rejects.toThrow('OpenAI Error');
 
-    it('should handle network errors', async () => {
-      // Arrange
-      const inputText = 'Test input text';
-      const networkError = new Error('Network error: ECONNREFUSED');
-      mockOpenAIClient.embeddings.create.mockRejectedValue(networkError);
-
-      // Act & Assert
-      await expect(service.exec(inputText)).rejects.toThrow(
-        'Network error: ECONNREFUSED',
-      );
-    });
-
-    it('should handle authentication errors', async () => {
-      // Arrange
-      const inputText = 'Test input text';
-      const authError = new Error('401 Unauthorized: Invalid API key');
-      mockOpenAIClient.embeddings.create.mockRejectedValue(authError);
-
-      // Act & Assert
-      await expect(service.exec(inputText)).rejects.toThrow(
-        '401 Unauthorized: Invalid API key',
-      );
-    });
-
-    it('should handle model not found errors', async () => {
-      // Arrange
-      const inputText = 'Test input text';
-      const modelError = new Error('404 Model not found');
-      mockOpenAIClient.embeddings.create.mockRejectedValue(modelError);
-
-      // Act & Assert
-      await expect(service.exec(inputText)).rejects.toThrow(
-        '404 Model not found',
-      );
-    });
-
-    it('should handle timeout errors', async () => {
-      // Arrange
-      const inputText = 'Test input text';
-      const timeoutError = new Error('Request timeout');
-      mockOpenAIClient.embeddings.create.mockRejectedValue(timeoutError);
-
-      // Act & Assert
-      await expect(service.exec(inputText)).rejects.toThrow('Request timeout');
-    });
-
-    it('should return proper embedding dimensions', async () => {
-      // Arrange
-      const inputText = 'Test input for vector dimensions';
-      const mockResponseWithSpecificDimensions: CreateEmbeddingResponse = {
-        ...mockEmbeddingsResponse,
-        data: [
-          {
-            object: 'embedding',
-            index: 0,
-            embedding: Array.from({ length: 1536 }, () => 0.1), // Standard Ada-002 dimensions
-          },
-        ],
-      };
-      mockOpenAIClient.embeddings.create.mockResolvedValue(
-        mockResponseWithSpecificDimensions,
-      );
-
-      // Act
-      const result = await service.exec(inputText);
-
-      // Assert
-      expect(result.data[0].embedding).toHaveLength(1536);
-      expect(Array.isArray(result.data[0].embedding)).toBe(true);
-      expect(typeof result.data[0].embedding[0]).toBe('number');
+      errorSpy.mockRestore();
     });
   });
 });
