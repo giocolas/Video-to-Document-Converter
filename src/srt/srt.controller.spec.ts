@@ -1,20 +1,20 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ChatCompletion } from 'openai/resources/chat/completions';
 import { CreateEmbeddingResponse } from 'openai/resources/embeddings';
-import { OpenAIController } from './openai.controller';
-import { CompletionsService } from './services/completion.services';
-import { EmbeddingsService } from './services/embeddings.services';
+import { SrtController } from './srt.controller';
+import { CompletionsService } from '../openai/services/completion.services';
+import { EmbeddingsService } from '../openai/services/embeddings.services';
 import {
   CompletionRequestDto,
   CompletionResponseDto,
-} from './dto/completion.dto';
+} from '../openai/dto/completion.dto';
 import {
   EmbeddingsRequestDto,
   EmbeddingsResponseDto,
-} from './dto/embeddings.dto';
+} from '../openai/dto/embeddings.dto';
 
-describe('OpenAIController', () => {
-  let controller: OpenAIController;
+describe('SRTController', () => {
+  let controller: SrtController;
   let completionsService: CompletionsService;
   let embeddingsService: EmbeddingsService;
 
@@ -61,7 +61,7 @@ describe('OpenAIController', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      controllers: [OpenAIController],
+      controllers: [SrtController],
       providers: [
         {
           provide: CompletionsService,
@@ -78,7 +78,7 @@ describe('OpenAIController', () => {
       ],
     }).compile();
 
-    controller = module.get<OpenAIController>(OpenAIController);
+    controller = module.get<SrtController>(SrtController);
     completionsService = module.get<CompletionsService>(CompletionsService);
     embeddingsService = module.get<EmbeddingsService>(EmbeddingsService);
   });
