@@ -57,9 +57,9 @@ async function bootstrap() {
   // Setup Swagger documentation if enabled
   if (swaggerEnabled) {
     const config = new DocumentBuilder()
-      .setTitle('NestJS Boilerplate')
-      .setDescription('NestJS Boilerplate API documentation')
-      .setVersion('1.0')
+      .setTitle('Video to Documentation API')
+      .setDescription('API for the Video to Documentation project')
+      .setVersion('0.0.1')
       .build();
     const document = SwaggerModule.createDocument(app, config);
     SwaggerModule.setup(

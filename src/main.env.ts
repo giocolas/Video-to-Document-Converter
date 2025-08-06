@@ -1,4 +1,8 @@
 import * as Joi from 'joi';
+import {
+  openaiValidationSchema,
+  OpenAIVariables,
+} from './openai/openai.validation';
 
 export const validationSchema = Joi.object({
   NODE_ENV: Joi.string()
@@ -13,9 +17,12 @@ export const validationSchema = Joi.object({
   // Swagger Configuration
   SWAGGER_ENABLED: Joi.boolean().default(true),
   SWAGGER_URI: Joi.string().default('/api/docs'),
+
+  // OpenAI Configuration
+  ...openaiValidationSchema.describe(),
 });
 
-export interface EnvironmentVariables {
+interface BaseEnvironmentVariables {
   NODE_ENV: string;
   PORT: number;
 
@@ -27,3 +34,5 @@ export interface EnvironmentVariables {
   SWAGGER_ENABLED: boolean;
   SWAGGER_URI: string;
 }
+
+export type EnvironmentVariables = BaseEnvironmentVariables & OpenAIVariables;
