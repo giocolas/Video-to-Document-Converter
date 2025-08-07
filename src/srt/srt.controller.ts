@@ -51,7 +51,7 @@ export class SrtController {
     this.logger.debug(`Completion request: ${JSON.stringify(request)}`);
 
     const messages: ChatCompletionMessageParam[] = [
-      { role: 'user', content: request.text },
+      this.completionsService.user(request.text),
     ];
 
     const completion = await this.completionsService.exec(messages, {

@@ -67,6 +67,18 @@ describe('SRTController', () => {
           provide: CompletionsService,
           useValue: {
             exec: jest.fn(),
+            user: jest.fn().mockImplementation((content: string) => ({
+              role: 'user' as const,
+              content,
+            })),
+            system: jest.fn().mockImplementation((content: string) => ({
+              role: 'system' as const,
+              content,
+            })),
+            assistant: jest.fn().mockImplementation((content: string) => ({
+              role: 'assistant' as const,
+              content,
+            })),
           },
         },
         {

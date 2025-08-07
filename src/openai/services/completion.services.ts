@@ -53,6 +53,18 @@ export class CompletionsService {
     );
   }
 
+  system(content: string): ChatCompletionMessageParam {
+    return { role: 'system' as const, content };
+  }
+
+  user(content: string): ChatCompletionMessageParam {
+    return { role: 'user' as const, content };
+  }
+
+  assistant(content: string): ChatCompletionMessageParam {
+    return { role: 'assistant' as const, content };
+  }
+
   async exec(
     messages: ChatCompletionMessageParam[],
     options?: Omit<
@@ -61,9 +73,9 @@ export class CompletionsService {
     >,
   ): Promise<ChatCompletion> {
     const payload = {
+      ...options,
       model: `${this.model}`,
       messages,
-      ...options,
     };
 
     this.logger.debug(

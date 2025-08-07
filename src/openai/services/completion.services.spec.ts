@@ -234,6 +234,30 @@ describe('CompletionsService', () => {
     });
   });
 
+  describe('user', () => {
+    it('should return user message object', () => {
+      const content = 'Test user message';
+      const result = service.user(content);
+      expect(result).toEqual({ role: 'user', content });
+    });
+  });
+
+  describe('system', () => {
+    it('should return system message object', () => {
+      const content = 'Test system message';
+      const result = service.system(content);
+      expect(result).toEqual({ role: 'system', content });
+    });
+  });
+
+  describe('assistant', () => {
+    it('should return assistant message object', () => {
+      const content = 'Test assistant message';
+      const result = service.assistant(content);
+      expect(result).toEqual({ role: 'assistant', content });
+    });
+  });
+
   describe('exec', () => {
     it('should return completion response when successful', async () => {
       const input: ChatCompletionMessageParam[] = [
