@@ -1,0 +1,401 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { TokenizerService } from './tokenizer.service';
+
+describe('TokenizerService', () => {
+  let service: TokenizerService;
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [TokenizerService],
+    }).compile();
+
+    service = module.get<TokenizerService>(TokenizerService);
+  });
+
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
+
+  describe('parseTime', () => {
+    it('should parse valid SRT time format correctly', () => {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+      const parseTime = (service as any)['parseTime'].bind(service) as (
+        time: string,
+      ) => [number, number];
+
+      const result = parseTime('00:00:01,500 --> 00:00:05,000');
+
+      expect(result).toEqual([1500, 5000]);
+    });
+
+    it('should parse complex time with hours, minutes, seconds and milliseconds', () => {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+      const parseTime = (service as any)['parseTime'].bind(service) as (
+        time: string,
+      ) => [number, number];
+
+      const result = parseTime('01:30:45,250 --> 02:15:30,750');
+
+      // 1 hour + 30 minutes + 45 seconds + 250 ms = 5445250 ms
+      // 2 hours + 15 minutes + 30 seconds + 750 ms = 8130750 ms
+      expect(result).toEqual([5445250, 8130750]);
+    });
+
+    it('should parse zero times correctly', () => {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+      const parseTime = (service as any)['parseTime'].bind(service) as (
+        time: string,
+      ) => [number, number];
+
+      const result = parseTime('00:00:00,000 --> 00:00:00,100');
+
+      expect(result).toEqual([0, 100]);
+    });
+
+    it('should parse single digit milliseconds correctly', () => {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+      const parseTime = (service as any)['parseTime'].bind(service) as (
+        time: string,
+      ) => [number, number];
+
+      const result = parseTime('00:00:01,5 --> 00:00:02,7');
+
+      expect(result).toEqual([1005, 2007]);
+    });
+
+    it('should return [0, 0] for invalid time format', () => {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+      const parseTime = (service as any)['parseTime'].bind(service) as (
+        time: string,
+      ) => [number, number];
+
+      const result = parseTime('invalid time format');
+
+      expect(result).toEqual([0, 0]);
+    });
+
+    it('should return [0, 0] for empty time string', () => {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+      const parseTime = (service as any)['parseTime'].bind(service) as (
+        time: string,
+      ) => [number, number];
+
+      const result = parseTime('');
+
+      expect(result).toEqual([0, 0]);
+    });
+
+    it('should return [0, 0] for malformed time parts', () => {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+      const parseTime = (service as any)['parseTime'].bind(service) as (
+        time: string,
+      ) => [number, number];
+
+      const result = parseTime('00:00 --> 00:00');
+
+      expect(result).toEqual([0, 0]);
+    });
+
+    it('should return [0, 0] for missing arrow separator', () => {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+      const parseTime = (service as any)['parseTime'].bind(service) as (
+        time: string,
+      ) => [number, number];
+
+      const result = parseTime('00:00:01,500 00:00:05,000');
+
+      expect(result).toEqual([0, 0]);
+    });
+  });
+
+  describe('formatTime', () => {
+    it('should format milliseconds to SRT time format', () => {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+      const formatTime = (service as any)['formatTime'].bind(service) as (
+        milliseconds: number,
+      ) => string;
+
+      const result = formatTime(1500);
+
+      expect(result).toBe('00:00:01,500');
+    });
+
+    it('should format complex time with hours, minutes, seconds', () => {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+      const formatTime = (service as any)['formatTime'].bind(service) as (
+        milliseconds: number,
+      ) => string;
+
+      const result = formatTime(5445250); // 1:30:45,250
+
+      expect(result).toBe('01:30:45,250');
+    });
+
+    it('should handle zero time', () => {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+      const formatTime = (service as any)['formatTime'].bind(service) as (
+        milliseconds: number,
+      ) => string;
+
+      const result = formatTime(0);
+
+      expect(result).toBe('00:00:00,000');
+    });
+
+    it('should pad zeros correctly', () => {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+      const formatTime = (service as any)['formatTime'].bind(service) as (
+        milliseconds: number,
+      ) => string;
+
+      const result = formatTime(5001); // 0:0:5,1
+
+      expect(result).toBe('00:00:05,001');
+    });
+  });
+
+  describe('tokenize', () => {
+    it('should return empty array for empty input', () => {
+      const result = service.tokenize('');
+
+      expect(result).toEqual([]);
+    });
+
+    it('should handle single SRT entry', () => {
+      const srt = `1
+00:00:01,000 --> 00:00:03,000
+Hello world`;
+
+      const result = service.tokenize(srt);
+
+      expect(result).toHaveLength(1);
+      expect(result[0]).toEqual([
+        '1',
+        '00:00:01,000 --> 00:00:03,000',
+        'Hello world',
+      ]);
+    });
+
+    it('should merge entries with time difference less than 1 second', () => {
+      const srt = `1
+00:00:01,000 --> 00:00:02,000
+First subtitle
+
+2
+00:00:02,500 --> 00:00:04,000
+Second subtitle`;
+
+      const result = service.tokenize(srt);
+
+      expect(result).toHaveLength(1);
+      expect(result[0]).toEqual([
+        '1',
+        '00:00:01,000 --> 00:00:04,000',
+        'First subtitle Second subtitle',
+      ]);
+    });
+
+    it('should not merge entries with time difference of 1 second or more', () => {
+      const srt = `1
+00:00:01,000 --> 00:00:02,000
+First subtitle
+
+2
+00:00:03,000 --> 00:00:04,000
+Second subtitle`;
+
+      const result = service.tokenize(srt);
+
+      expect(result).toHaveLength(2);
+      expect(result[0]).toEqual([
+        '1',
+        '00:00:01,000 --> 00:00:02,000',
+        'First subtitle',
+      ]);
+      expect(result[1]).toEqual([
+        '2',
+        '00:00:03,000 --> 00:00:04,000',
+        'Second subtitle',
+      ]);
+    });
+
+    it('should handle multiple entries with mixed merge scenarios', () => {
+      const srt = `1
+00:00:01,000 --> 00:00:02,000
+First
+
+2
+00:00:02,500 --> 00:00:03,500
+Second
+
+3
+00:00:05,000 --> 00:00:06,000
+Third
+
+4
+00:00:06,500 --> 00:00:07,500
+Fourth`;
+
+      const result = service.tokenize(srt);
+
+      expect(result).toHaveLength(2);
+      // First two should be merged
+      expect(result[0]).toEqual([
+        '1',
+        '00:00:01,000 --> 00:00:03,500',
+        'First Second',
+      ]);
+      // Last two should be merged
+      expect(result[1]).toEqual([
+        '3',
+        '00:00:05,000 --> 00:00:07,500',
+        'Third Fourth',
+      ]);
+    });
+
+    it('should handle Windows line endings (CRLF)', () => {
+      const srt = `1\r\n00:00:01,000 --> 00:00:02,000\r\nHello\r\n\r\n2\r\n00:00:03,000 --> 00:00:04,000\r\nWorld`;
+
+      const result = service.tokenize(srt);
+
+      expect(result).toHaveLength(2);
+      expect(result[0]).toEqual([
+        '1',
+        '00:00:01,000 --> 00:00:02,000',
+        'Hello',
+      ]);
+      expect(result[1]).toEqual([
+        '2',
+        '00:00:03,000 --> 00:00:04,000',
+        'World',
+      ]);
+    });
+
+    it('should handle edge case where entries are exactly 1 second apart', () => {
+      const srt = `1
+00:00:01,000 --> 00:00:02,000
+First
+
+2
+00:00:03,000 --> 00:00:04,000
+Second`;
+
+      const result = service.tokenize(srt);
+
+      expect(result).toHaveLength(2);
+      expect(result[0]).toEqual([
+        '1',
+        '00:00:01,000 --> 00:00:02,000',
+        'First',
+      ]);
+      expect(result[1]).toEqual([
+        '2',
+        '00:00:03,000 --> 00:00:04,000',
+        'Second',
+      ]);
+    });
+
+    it('should handle consecutive merges', () => {
+      const srt = `1
+00:00:01,000 --> 00:00:02,000
+First
+
+2
+00:00:02,200 --> 00:00:03,000
+Second
+
+3
+00:00:03,500 --> 00:00:04,000
+Third`;
+
+      const result = service.tokenize(srt);
+
+      expect(result).toHaveLength(1);
+      expect(result[0]).toEqual([
+        '1',
+        '00:00:01,000 --> 00:00:04,000',
+        'First Second Third',
+      ]);
+    });
+
+    it('should handle malformed SRT entry without time', () => {
+      const srt = `1
+
+Hello world without time
+
+2
+00:00:01,000 --> 00:00:02,000
+Valid entry`;
+
+      const result = service.tokenize(srt);
+
+      // The parser splits this into 3 parts due to the empty lines
+      expect(result).toHaveLength(3);
+      expect(result[0]).toEqual(['1']);
+      expect(result[1]).toEqual(['Hello world without time']);
+      expect(result[2]).toEqual([
+        '2',
+        '00:00:01,000 --> 00:00:02,000',
+        'Valid entry',
+      ]);
+    });
+
+    it('should handle SRT entry with missing time line', () => {
+      const srt = `1
+Text without timing
+
+2
+00:00:01,000 --> 00:00:02,000
+Valid entry`;
+
+      const result = service.tokenize(srt);
+
+      expect(result).toHaveLength(2);
+      expect(result[0]).toEqual(['1', 'Text without timing']);
+      expect(result[1]).toEqual([
+        '2',
+        '00:00:01,000 --> 00:00:02,000',
+        'Valid entry',
+      ]);
+    });
+
+    it('should handle SRT with only empty or whitespace entries (covers else branch)', () => {
+      // This will pass the initial empty check but get filtered out
+      const srt = `
+
+
+`;
+
+      const result = service.tokenize(srt);
+
+      expect(result).toEqual([]);
+    });
+
+    it('should handle SRT with only newlines and spaces', () => {
+      // This creates parts that get completely filtered out
+      const srt = `   
+
+
+         
+
+
+   `;
+
+      const result = service.tokenize(srt);
+
+      expect(result).toEqual([]);
+    });
+
+    it('should handle SRT that gets completely filtered out (covers else branch)', () => {
+      // This should create parts that get filtered out by: part.length > 0 && part[0].trim() !== ''
+      // Using tabs and spaces only for the first line
+      const srt = `	
+   
+text`;
+
+      const result = service.tokenize(srt);
+
+      expect(result).toEqual([]);
+    });
+  });
+});
