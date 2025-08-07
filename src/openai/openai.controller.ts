@@ -1,21 +1,21 @@
 import { Controller, Post, Body, Logger } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
-import { CompletionsService } from '../openai/services/completion.services';
-import { EmbeddingsService } from '../openai/services/embeddings.services';
+import { CompletionsService } from './services/completion.services';
+import { EmbeddingsService } from './services/embeddings.services';
 import {
   CompletionRequestDto,
   CompletionResponseDto,
-} from '../openai/dto/completion.dto';
+} from './dto/completion.dto';
 import { ChatCompletionMessageParam } from 'openai/resources/chat/completions';
 import {
   EmbeddingsRequestDto,
   EmbeddingsResponseDto,
-} from '../openai/dto/embeddings.dto';
+} from './dto/embeddings.dto';
 
-@ApiTags('SRT')
-@Controller('srt')
-export class SrtController {
-  private readonly logger = new Logger(SrtController.name);
+@ApiTags('OpenAI endpoints')
+@Controller('openai')
+export class OpenAIController {
+  private readonly logger = new Logger(OpenAIController.name);
 
   constructor(
     private readonly completionsService: CompletionsService,
