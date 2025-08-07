@@ -1,7 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import OpenAI from 'openai';
-import { ChatCompletion } from 'openai/resources/chat/completions';
+import {
+  ChatCompletion,
+  ChatCompletionMessageParam,
+  ChatCompletionCreateParamsNonStreaming,
+} from 'openai/resources/chat/completions';
 import { OpenAIVariables } from '../openai.validation';
 
 @Injectable()
@@ -49,17 +53,26 @@ export class CompletionsService {
     );
   }
 
-  async exec(text: string): Promise<ChatCompletion> {
-    this.logger.log('Starting completion request');
-    this.logger.debug(`Request text length: ${text.length} characters`);
+  async exec(
+    messages: ChatCompletionMessageParam[],
+    options?: Omit<
+      ChatCompletionCreateParamsNonStreaming,
+      'model' | 'messages'
+    >,
+  ): Promise<ChatCompletion> {
+    const payload = {
+      model: `${this.model}`,
+      messages,
+      ...options,
+    };
+
+    this.logger.debug(
+      `Starting completion request: ${JSON.stringify(payload)}`,
+    );
 
     try {
-      const response = await this.client.chat.completions.create({
-        model: `${this.model}`,
-        messages: [{ role: 'user', content: text }],
-      });
+      const response = await this.client.chat.completions.create(payload);
 
-      this.logger.log('Completion request completed successfully');
       this.logger.debug(
         `Response received with ${response.choices.length} choices`,
       );

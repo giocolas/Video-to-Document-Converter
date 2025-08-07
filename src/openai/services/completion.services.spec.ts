@@ -1,6 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
-import { ChatCompletion } from 'openai/resources/chat/completions';
+import {
+  ChatCompletion,
+  ChatCompletionMessageParam,
+} from 'openai/resources/chat/completions';
 
 // Mock OpenAI client
 const mockOpenAIClient = {
@@ -233,31 +236,35 @@ describe('CompletionsService', () => {
 
   describe('exec', () => {
     it('should return completion response when successful', async () => {
-      const inputText = 'Test input text for completion';
+      const input: ChatCompletionMessageParam[] = [
+        { role: 'user', content: 'Test input text for completion' },
+      ];
       mockOpenAIClient.chat.completions.create.mockResolvedValue(
         mockCompletionResponse,
       );
 
-      const result = await service.exec(inputText);
+      const result = await service.exec(input);
 
       expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
         model: mockConfig.OPENAI_COMPLETION_MODEL,
-        messages: [{ role: 'user', content: inputText }],
+        messages: input,
       });
       expect(result).toEqual(mockCompletionResponse);
     });
 
     it('should handle errors', async () => {
-      const inputText = 'Test input text';
+      const input: ChatCompletionMessageParam[] = [
+        { role: 'user', content: 'Test input text for completion' },
+      ];
       const apiError = new Error('OpenAI Error');
       const errorSpy = jest.spyOn(service['logger'], 'error');
 
       mockOpenAIClient.chat.completions.create.mockRejectedValue(apiError);
 
-      await expect(service.exec(inputText)).rejects.toThrow('OpenAI Error');
+      await expect(service.exec(input)).rejects.toThrow('OpenAI Error');
       expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
         model: mockConfig.OPENAI_COMPLETION_MODEL,
-        messages: [{ role: 'user', content: inputText }],
+        messages: input,
       });
 
       errorSpy.mockRestore();

@@ -103,7 +103,50 @@ describe('SRTController', () => {
       const result = await controller.complete(request);
 
       const execSpy = jest.spyOn(completionsService, 'exec');
-      expect(execSpy).toHaveBeenCalledWith(request.text);
+      expect(execSpy).toHaveBeenCalledWith(
+        [{ role: 'user', content: request.text }],
+        {
+          temperature: undefined,
+          max_tokens: undefined,
+          top_p: undefined,
+          frequency_penalty: undefined,
+          presence_penalty: undefined,
+        },
+      );
+      expect(result).toEqual(expectedResponse);
+    });
+
+    it('should pass all optional parameters to completion service', async () => {
+      const request: CompletionRequestDto = {
+        text: 'Test input text with all parameters',
+        temperature: 0.8,
+        max_tokens: 500,
+        top_p: 0.95,
+        frequency_penalty: 0.5,
+        presence_penalty: 0.3,
+      };
+      const expectedResponse: CompletionResponseDto = {
+        completion: 'This is a test completion response',
+      };
+
+      jest
+        .spyOn(completionsService, 'exec')
+        .mockResolvedValue(mockCompletionResponse);
+
+      const result = await controller.complete(request);
+
+      const execSpy = jest.spyOn(completionsService, 'exec');
+
+      expect(execSpy).toHaveBeenCalledWith(
+        [{ role: 'user', content: request.text }],
+        {
+          temperature: 0.8,
+          max_tokens: 500,
+          top_p: 0.95,
+          frequency_penalty: 0.5,
+          presence_penalty: 0.3,
+        },
+      );
       expect(result).toEqual(expectedResponse);
     });
 
@@ -135,7 +178,16 @@ describe('SRTController', () => {
       const result = await controller.complete(request);
 
       const execSpy = jest.spyOn(completionsService, 'exec');
-      expect(execSpy).toHaveBeenCalledWith(request.text);
+      expect(execSpy).toHaveBeenCalledWith(
+        [{ role: 'user', content: request.text }],
+        {
+          temperature: undefined,
+          max_tokens: undefined,
+          top_p: undefined,
+          frequency_penalty: undefined,
+          presence_penalty: undefined,
+        },
+      );
       expect(result).toEqual(expectedResponse);
     });
 
@@ -150,31 +202,6 @@ describe('SRTController', () => {
         .mockRejectedValue(new Error(errorMessage));
 
       await expect(controller.complete(request)).rejects.toThrow(errorMessage);
-    });
-
-    it('should log the request', async () => {
-      const request: CompletionRequestDto = {
-        text: 'Test input text',
-      };
-      const loggerSpy = jest.spyOn(controller['logger'], 'log');
-      const debugSpy = jest.spyOn(controller['logger'], 'debug');
-
-      jest
-        .spyOn(completionsService, 'exec')
-        .mockResolvedValue(mockCompletionResponse);
-
-      await controller.complete(request);
-
-      expect(loggerSpy).toHaveBeenCalledWith('Received completion request');
-      expect(debugSpy).toHaveBeenCalledWith(
-        `Completion request: ${JSON.stringify(request)}`,
-      );
-      expect(loggerSpy).toHaveBeenCalledWith(
-        'Completion request processed successfully',
-      );
-
-      loggerSpy.mockRestore();
-      debugSpy.mockRestore();
     });
   });
 
@@ -209,31 +236,6 @@ describe('SRTController', () => {
         .mockRejectedValue(new Error(errorMessage));
 
       await expect(controller.embed(request)).rejects.toThrow(errorMessage);
-    });
-
-    it('should log the request', async () => {
-      const request: EmbeddingsRequestDto = {
-        text: 'Test input text for embeddings',
-      };
-      const loggerSpy = jest.spyOn(controller['logger'], 'log');
-      const debugSpy = jest.spyOn(controller['logger'], 'debug');
-
-      jest
-        .spyOn(embeddingsService, 'exec')
-        .mockResolvedValue(mockEmbeddingsResponse);
-
-      await controller.embed(request);
-
-      expect(loggerSpy).toHaveBeenCalledWith('Received embeddings request');
-      expect(debugSpy).toHaveBeenCalledWith(
-        `Embeddings request: ${JSON.stringify(request)}`,
-      );
-      expect(loggerSpy).toHaveBeenCalledWith(
-        'Embeddings request processed successfully',
-      );
-
-      loggerSpy.mockRestore();
-      debugSpy.mockRestore();
     });
 
     it('should handle different embedding array sizes', async () => {

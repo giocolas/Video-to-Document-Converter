@@ -53,15 +53,15 @@ export class EmbeddingsService {
     this.logger.log('Starting embeddings request');
     this.logger.debug(`Request text length: ${text.length} characters`);
 
+    const payload = {
+      input: text,
+      model: `${this.model}`,
+    };
     try {
-      const response = (await this.client.embeddings.create({
-        model: `${this.model}`,
-        input: text,
-      })) as CreateEmbeddingResponse;
+      const response = await this.client.embeddings.create(payload);
 
-      this.logger.log('Embeddings request completed successfully');
       this.logger.debug(
-        `Response received with ${response.data.length} embeddings`,
+        `Starting embeddings request: ${JSON.stringify(payload)}`,
       );
 
       return response;

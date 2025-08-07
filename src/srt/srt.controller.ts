@@ -6,6 +6,7 @@ import {
   CompletionRequestDto,
   CompletionResponseDto,
 } from '../openai/dto/completion.dto';
+import { ChatCompletionMessageParam } from 'openai/resources/chat/completions';
 import {
   EmbeddingsRequestDto,
   EmbeddingsResponseDto,
@@ -47,14 +48,20 @@ export class SrtController {
   async complete(
     @Body() request: CompletionRequestDto,
   ): Promise<CompletionResponseDto> {
-    this.logger.log('Received completion request');
     this.logger.debug(`Completion request: ${JSON.stringify(request)}`);
 
-    const completion = await this.completionsService.exec(request.text);
-    const result = { completion: completion.choices[0].message.content || '' };
+    const messages: ChatCompletionMessageParam[] = [
+      { role: 'user', content: request.text },
+    ];
 
-    this.logger.log('Completion request processed successfully');
-    return result;
+    const completion = await this.completionsService.exec(messages, {
+      temperature: request.temperature,
+      max_tokens: request.max_tokens,
+      top_p: request.top_p,
+      frequency_penalty: request.frequency_penalty,
+      presence_penalty: request.presence_penalty,
+    });
+    return { completion: completion.choices[0].message.content || '' };
   }
 
   @Post('embeddings')
@@ -83,13 +90,9 @@ export class SrtController {
   async embed(
     @Body() request: EmbeddingsRequestDto,
   ): Promise<EmbeddingsResponseDto> {
-    this.logger.log('Received embeddings request');
     this.logger.debug(`Embeddings request: ${JSON.stringify(request)}`);
 
     const embeddings = await this.embeddingsService.exec(request.text);
-    const result = { embeddings: embeddings.data[0].embedding };
-
-    this.logger.log('Embeddings request processed successfully');
-    return result;
+    return { embeddings: embeddings.data[0].embedding };
   }
 }
