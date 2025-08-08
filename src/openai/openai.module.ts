@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import openaiConfig, { openaiValidation } from './openai.config';
-import { OpenAIController } from './openai.controller';
-import { CompletionsService } from './services/completion.services';
-import { EmbeddingsService } from './services/embeddings.services';
+import { OpenAIController } from './controllers/openai.controller';
+import { CompletionsService } from './services/completion.service';
+import { EmbeddingsService } from './services/embeddings.service';
 
 @Module({
   imports: [

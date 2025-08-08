@@ -1,0 +1,622 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
+import { ChatCompletion } from 'openai/resources/chat/completions';
+import { MessageRole } from '../dto/message.dto';
+
+// Mock OpenAI client
+const mockOpenAIClient = {
+  chat: {
+    completions: {
+      create: jest.fn(),
+    },
+  },
+};
+
+// Mock OpenAI constructor - must be done before importing the service
+jest.mock('openai', () => {
+  return {
+    __esModule: true,
+    default: jest.fn().mockImplementation(() => mockOpenAIClient),
+  };
+});
+
+// Import the service AFTER mocking OpenAI
+import { CompletionsService } from './completion.service';
+
+describe('CompletionsService', () => {
+  let service: CompletionsService;
+
+  const mockConfig = {
+    OPENAI_HOST: 'https://api.openai.com',
+    OPENAI_API_KEY: 'test-api-key',
+    OPENAI_COMPLETION_PATH: '/v1/chat/completions',
+    OPENAI_COMPLETION_API_VERSION: '2024-02-01',
+    OPENAI_COMPLETION_MODEL: 'gpt-3.5-turbo',
+    OPENAI_EMBEDDINGS_PATH: '/v1/embeddings',
+    OPENAI_EMBEDDINGS_API_VERSION: '2024-02-01',
+    OPENAI_EMBEDDINGS_MODEL: 'text-embedding-ada-002',
+  };
+
+  const mockCompletionResponse: ChatCompletion = {
+    id: 'chatcmpl-test-id',
+    object: 'chat.completion',
+    created: Date.now(),
+    model: 'gpt-3.5-turbo',
+    choices: [
+      {
+        index: 0,
+        message: {
+          role: 'assistant',
+          content: 'This is a test completion response',
+          refusal: null,
+        },
+        logprobs: null,
+        finish_reason: 'stop',
+      },
+    ],
+    usage: {
+      prompt_tokens: 10,
+      completion_tokens: 15,
+      total_tokens: 25,
+    },
+  };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        CompletionsService,
+        {
+          provide: ConfigService,
+          useValue: {
+            get: jest.fn().mockImplementation((key: string) => {
+              return mockConfig[key as keyof typeof mockConfig];
+            }),
+          },
+        },
+      ],
+    }).compile();
+
+    service = module.get<CompletionsService>(CompletionsService);
+
+    // Reset mocks before each test
+    jest.clearAllMocks();
+  });
+
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
+
+  describe('constructor', () => {
+    it('should initialize with correct configuration', async () => {
+      // Create a spy before creating the module
+      const mockConfigServiceWithSpy = {
+        get: jest.fn().mockImplementation((key: string) => {
+          return mockConfig[key as keyof typeof mockConfig];
+        }),
+      };
+
+      const moduleWithSpy: TestingModule = await Test.createTestingModule({
+        providers: [
+          CompletionsService,
+          {
+            provide: ConfigService,
+            useValue: mockConfigServiceWithSpy,
+          },
+        ],
+      }).compile();
+
+      const serviceWithSpy =
+        moduleWithSpy.get<CompletionsService>(CompletionsService);
+
+      expect(serviceWithSpy).toBeDefined();
+      expect(mockConfigServiceWithSpy.get).toHaveBeenCalledWith('OPENAI_HOST');
+      expect(mockConfigServiceWithSpy.get).toHaveBeenCalledWith(
+        'OPENAI_API_KEY',
+      );
+      expect(mockConfigServiceWithSpy.get).toHaveBeenCalledWith(
+        'OPENAI_COMPLETION_PATH',
+      );
+      expect(mockConfigServiceWithSpy.get).toHaveBeenCalledWith(
+        'OPENAI_COMPLETION_MODEL',
+      );
+    });
+
+    it('should throw error when OPENAI_HOST is missing', async () => {
+      // Create a new module with missing OPENAI_HOST
+      const moduleWithMissingConfig = Test.createTestingModule({
+        providers: [
+          CompletionsService,
+          {
+            provide: ConfigService,
+            useValue: {
+              get: jest.fn().mockImplementation((key: string) => {
+                if (key === 'OPENAI_HOST') return undefined;
+                return mockConfig[key as keyof typeof mockConfig];
+              }),
+            },
+          },
+        ],
+      });
+
+      await expect(moduleWithMissingConfig.compile()).rejects.toThrow(
+        'OpenAI configuration is missing required variables: OPENAI_HOST',
+      );
+    });
+
+    it('should throw error when OPENAI_API_KEY is missing', async () => {
+      // Create a new module with missing OPENAI_API_KEY
+      const moduleWithMissingConfig = Test.createTestingModule({
+        providers: [
+          CompletionsService,
+          {
+            provide: ConfigService,
+            useValue: {
+              get: jest.fn().mockImplementation((key: string) => {
+                if (key === 'OPENAI_API_KEY') return undefined;
+                return mockConfig[key as keyof typeof mockConfig];
+              }),
+            },
+          },
+        ],
+      });
+
+      await expect(moduleWithMissingConfig.compile()).rejects.toThrow(
+        'OpenAI configuration is missing required variables: OPENAI_API_KEY',
+      );
+    });
+
+    it('should throw error when OPENAI_COMPLETION_PATH is missing', async () => {
+      // Create a new module with missing OPENAI_COMPLETION_PATH
+      const moduleWithMissingConfig = Test.createTestingModule({
+        providers: [
+          CompletionsService,
+          {
+            provide: ConfigService,
+            useValue: {
+              get: jest.fn().mockImplementation((key: string) => {
+                if (key === 'OPENAI_COMPLETION_PATH') return undefined;
+                return mockConfig[key as keyof typeof mockConfig];
+              }),
+            },
+          },
+        ],
+      });
+
+      await expect(moduleWithMissingConfig.compile()).rejects.toThrow(
+        'OpenAI configuration is missing required variables: OPENAI_COMPLETION_PATH',
+      );
+    });
+
+    it('should throw error when OPENAI_COMPLETION_API_VERSION is missing', async () => {
+      // Create a new module with missing OPENAI_COMPLETION_API_VERSION
+      const moduleWithMissingConfig = Test.createTestingModule({
+        providers: [
+          CompletionsService,
+          {
+            provide: ConfigService,
+            useValue: {
+              get: jest.fn().mockImplementation((key: string) => {
+                if (key === 'OPENAI_COMPLETION_API_VERSION') return undefined;
+                return mockConfig[key as keyof typeof mockConfig];
+              }),
+            },
+          },
+        ],
+      });
+
+      await expect(moduleWithMissingConfig.compile()).rejects.toThrow(
+        'OpenAI configuration is missing required variables: OPENAI_COMPLETION_API_VERSION',
+      );
+    });
+
+    it('should throw error when OPENAI_COMPLETION_MODEL is missing', async () => {
+      // Create a new module with missing OPENAI_COMPLETION_MODEL
+      const moduleWithMissingConfig = Test.createTestingModule({
+        providers: [
+          CompletionsService,
+          {
+            provide: ConfigService,
+            useValue: {
+              get: jest.fn().mockImplementation((key: string) => {
+                if (key === 'OPENAI_COMPLETION_MODEL') return undefined;
+                return mockConfig[key as keyof typeof mockConfig];
+              }),
+            },
+          },
+        ],
+      });
+
+      await expect(moduleWithMissingConfig.compile()).rejects.toThrow(
+        'OpenAI configuration is missing required variables: OPENAI_COMPLETION_MODEL',
+      );
+    });
+  });
+
+  describe('msg', () => {
+    it('should return message object with specified role and content', () => {
+      const role = MessageRole.USER;
+      const content = 'Test message';
+      const result = service.msg(role, content);
+      expect(result).toEqual({ role, content });
+    });
+  });
+
+  describe('sysMsg', () => {
+    it('should return system message object', () => {
+      const content = 'Test system message';
+      const result = service.sysMsg(content);
+      expect(result).toEqual({ role: 'system', content });
+    });
+  });
+
+  describe('usrMsg', () => {
+    it('should return user message object', () => {
+      const content = 'Test user message';
+      const result = service.usrMsg(content);
+      expect(result).toEqual({ role: 'user', content });
+    });
+  });
+
+  describe('assistantMsg', () => {
+    it('should return assistant message object', () => {
+      const content = 'Test assistant message';
+      const result = service.assistantMsg(content);
+      expect(result).toEqual({ role: 'assistant', content });
+    });
+  });
+
+  describe('template', () => {
+    it('should render template messages with variables and execute completion', async () => {
+      const messages = [
+        service.sysMsg('You are a helpful assistant'),
+        service.usrMsg('Hello {{name}}! The weather is {{weather}}.'),
+      ];
+      const variables = { name: 'Alice', weather: 'sunny' };
+      const expectedMessages = [
+        { role: 'system', content: 'You are a helpful assistant' },
+        { role: 'user', content: 'Hello Alice! The weather is sunny.' },
+      ];
+
+      mockOpenAIClient.chat.completions.create.mockResolvedValue(
+        mockCompletionResponse,
+      );
+
+      const result = await service.template(messages, variables);
+
+      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
+        model: mockConfig.OPENAI_COMPLETION_MODEL,
+        messages: expectedMessages,
+      });
+      expect(result).toEqual(mockCompletionResponse);
+    });
+
+    it('should handle complex nested variables in templates', async () => {
+      const messages = [
+        service.usrMsg('Process {{data.items}} with {{config.settings.mode}}'),
+      ];
+      const variables = {
+        data: {
+          items: ['item1', 'item2', 'item3'],
+        },
+        config: {
+          settings: {
+            mode: 'advanced',
+          },
+        },
+      };
+      const expectedMessages = [
+        { role: 'user', content: 'Process item1,item2,item3 with advanced' },
+      ];
+
+      mockOpenAIClient.chat.completions.create.mockResolvedValue(
+        mockCompletionResponse,
+      );
+
+      const result = await service.template(messages, variables, {
+        temperature: 0.7,
+      });
+
+      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
+        model: mockConfig.OPENAI_COMPLETION_MODEL,
+        messages: expectedMessages,
+        temperature: 0.7,
+      });
+      expect(result).toEqual(mockCompletionResponse);
+    });
+
+    it('should handle empty variables object', async () => {
+      const messages = [service.usrMsg('Simple message without variables')];
+      const variables = {};
+      const expectedMessages = [
+        { role: 'user', content: 'Simple message without variables' },
+      ];
+
+      mockOpenAIClient.chat.completions.create.mockResolvedValue(
+        mockCompletionResponse,
+      );
+
+      const result = await service.template(messages, variables);
+
+      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
+        model: mockConfig.OPENAI_COMPLETION_MODEL,
+        messages: expectedMessages,
+      });
+      expect(result).toEqual(mockCompletionResponse);
+    });
+  });
+
+  describe('prompt', () => {
+    it('should execute prompt with user message only', async () => {
+      const promptText = 'What is the capital of Italy?';
+      const expectedMessages = [{ role: 'user', content: promptText }];
+
+      mockOpenAIClient.chat.completions.create.mockResolvedValue(
+        mockCompletionResponse,
+      );
+
+      const result = await service.prompt(promptText);
+
+      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
+        model: mockConfig.OPENAI_COMPLETION_MODEL,
+        messages: expectedMessages,
+      });
+      expect(result).toEqual(mockCompletionResponse);
+    });
+
+    it('should execute prompt with system message', async () => {
+      const promptText = 'What is the capital of Italy?';
+      const systemMessage = 'You are a geography expert';
+      const expectedMessages = [
+        { role: 'system', content: systemMessage },
+        { role: 'user', content: promptText },
+      ];
+
+      mockOpenAIClient.chat.completions.create.mockResolvedValue(
+        mockCompletionResponse,
+      );
+
+      const result = await service.prompt(promptText, {
+        system: systemMessage,
+      });
+
+      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
+        model: mockConfig.OPENAI_COMPLETION_MODEL,
+        messages: expectedMessages,
+      });
+      expect(result).toEqual(mockCompletionResponse);
+    });
+
+    it('should execute prompt with variables and system message', async () => {
+      const promptText = 'What is the capital of {{country}}?';
+      const systemMessage = 'You are a {{expertise}} expert';
+      const variables = { country: 'Italy', expertise: 'geography' };
+      const expectedMessages = [
+        { role: 'system', content: 'You are a geography expert' },
+        { role: 'user', content: 'What is the capital of Italy?' },
+      ];
+
+      mockOpenAIClient.chat.completions.create.mockResolvedValue(
+        mockCompletionResponse,
+      );
+
+      const result = await service.prompt(promptText, {
+        system: systemMessage,
+        variables,
+      });
+
+      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
+        model: mockConfig.OPENAI_COMPLETION_MODEL,
+        messages: expectedMessages,
+      });
+      expect(result).toEqual(mockCompletionResponse);
+    });
+
+    it('should execute prompt with completion options', async () => {
+      const promptText = 'Tell me a story';
+      const expectedMessages = [{ role: 'user', content: promptText }];
+
+      mockOpenAIClient.chat.completions.create.mockResolvedValue(
+        mockCompletionResponse,
+      );
+
+      const result = await service.prompt(promptText, {
+        temperature: 0.8,
+        max_tokens: 500,
+        top_p: 0.95,
+      });
+
+      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
+        model: mockConfig.OPENAI_COMPLETION_MODEL,
+        messages: expectedMessages,
+        temperature: 0.8,
+        max_tokens: 500,
+        top_p: 0.95,
+      });
+      expect(result).toEqual(mockCompletionResponse);
+    });
+
+    it('should handle prompt service errors', async () => {
+      const promptText = 'Test prompt';
+      const apiError = new Error('OpenAI API Error');
+
+      mockOpenAIClient.chat.completions.create.mockRejectedValue(apiError);
+
+      await expect(service.prompt(promptText)).rejects.toThrow(
+        'OpenAI API Error',
+      );
+    });
+  });
+
+  describe('jsonPrompt', () => {
+    it('should execute JSON prompt and parse response', async () => {
+      const promptText = 'Generate a JSON object with name and age';
+      const jsonResponse = { name: 'John', age: 30 };
+      const mockJsonCompletionResponse: ChatCompletion = {
+        ...mockCompletionResponse,
+        choices: [
+          {
+            ...mockCompletionResponse.choices[0],
+            message: {
+              role: 'assistant',
+              content: JSON.stringify(jsonResponse),
+              refusal: null,
+            },
+          },
+        ],
+      };
+
+      mockOpenAIClient.chat.completions.create.mockResolvedValue(
+        mockJsonCompletionResponse,
+      );
+
+      const [parsedResult, rawResponse] = await service.jsonPrompt(promptText);
+
+      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
+        model: mockConfig.OPENAI_COMPLETION_MODEL,
+        messages: [{ role: 'user', content: promptText }],
+        response_format: { type: 'json_object' },
+      });
+      expect(parsedResult).toEqual(jsonResponse);
+      expect(rawResponse).toEqual(mockJsonCompletionResponse);
+    });
+
+    it('should execute JSON prompt with system message and variables', async () => {
+      const promptText = 'Generate data for {{entity}}';
+      const systemMessage = 'You are a data generator';
+      const variables = { entity: 'user' };
+      const jsonResponse = { id: 1, name: 'Test User' };
+      const mockJsonCompletionResponse: ChatCompletion = {
+        ...mockCompletionResponse,
+        choices: [
+          {
+            ...mockCompletionResponse.choices[0],
+            message: {
+              role: 'assistant',
+              content: JSON.stringify(jsonResponse),
+              refusal: null,
+            },
+          },
+        ],
+      };
+
+      mockOpenAIClient.chat.completions.create.mockResolvedValue(
+        mockJsonCompletionResponse,
+      );
+
+      const [parsedResult, rawResponse] = await service.jsonPrompt(promptText, {
+        system: systemMessage,
+        variables,
+        temperature: 0.5,
+      });
+
+      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
+        model: mockConfig.OPENAI_COMPLETION_MODEL,
+        messages: [
+          { role: 'system', content: systemMessage },
+          { role: 'user', content: 'Generate data for user' },
+        ],
+        response_format: { type: 'json_object' },
+        temperature: 0.5,
+      });
+      expect(parsedResult).toEqual(jsonResponse);
+      expect(rawResponse).toEqual(mockJsonCompletionResponse);
+    });
+
+    it('should handle JSON parsing errors', async () => {
+      const promptText = 'Generate invalid JSON';
+      const invalidJsonResponse = 'This is not valid JSON';
+      const mockInvalidJsonResponse: ChatCompletion = {
+        ...mockCompletionResponse,
+        choices: [
+          {
+            ...mockCompletionResponse.choices[0],
+            message: {
+              role: 'assistant',
+              content: invalidJsonResponse,
+              refusal: null,
+            },
+          },
+        ],
+      };
+
+      mockOpenAIClient.chat.completions.create.mockResolvedValue(
+        mockInvalidJsonResponse,
+      );
+
+      await expect(service.jsonPrompt(promptText)).rejects.toThrow(
+        'Failed to process prompt:',
+      );
+    });
+
+    it('should handle API errors in JSON prompt', async () => {
+      const promptText = 'Test JSON prompt';
+      const apiError = new Error('OpenAI API Error');
+
+      mockOpenAIClient.chat.completions.create.mockRejectedValue(apiError);
+
+      await expect(service.jsonPrompt(promptText)).rejects.toThrow(
+        'Failed to process prompt:',
+      );
+    });
+  });
+
+  describe('exec', () => {
+    it('should return completion response when successful', async () => {
+      const input = [
+        { role: 'user' as const, content: 'Test input text for completion' },
+      ];
+      mockOpenAIClient.chat.completions.create.mockResolvedValue(
+        mockCompletionResponse,
+      );
+
+      const result = await service.exec(input);
+
+      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
+        model: mockConfig.OPENAI_COMPLETION_MODEL,
+        messages: input,
+      });
+      expect(result).toEqual(mockCompletionResponse);
+    });
+
+    it('should pass options to completion request', async () => {
+      const input = [
+        { role: 'user' as const, content: 'Test input with options' },
+      ];
+      const options = {
+        temperature: 0.8,
+        max_tokens: 150,
+        top_p: 0.9,
+      };
+
+      mockOpenAIClient.chat.completions.create.mockResolvedValue(
+        mockCompletionResponse,
+      );
+
+      const result = await service.exec(input, options);
+
+      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
+        model: mockConfig.OPENAI_COMPLETION_MODEL,
+        messages: input,
+        ...options,
+      });
+      expect(result).toEqual(mockCompletionResponse);
+    });
+
+    it('should handle errors and re-throw with custom message', async () => {
+      const input = [
+        { role: 'user' as const, content: 'Test input text for completion' },
+      ];
+      const apiError = new Error('OpenAI API Error');
+
+      mockOpenAIClient.chat.completions.create.mockRejectedValue(apiError);
+
+      await expect(service.exec(input)).rejects.toThrow(
+        'Error during completion request: Error: OpenAI API Error',
+      );
+      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
+        model: mockConfig.OPENAI_COMPLETION_MODEL,
+        messages: input,
+      });
+    });
+  });
+});

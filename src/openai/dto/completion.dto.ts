@@ -10,16 +10,21 @@ import { ApiProperty } from '@nestjs/swagger';
 
 export class CompletionRequestDto {
   @ApiProperty({
-    description: 'Text to be processed for completion',
+    description: 'Input text to be processed for completion by the AI model',
     example: 'Complete this sentence: The future of AI is',
+    type: String,
   })
   @IsString()
   @IsNotEmpty()
   text!: string;
 
   @ApiProperty({
-    description: 'Temperature',
+    description:
+      'Controls randomness in the output. Higher values (towards 2) make output more random, lower values (towards 0) make it more focused and deterministic',
     example: 0.7,
+    minimum: 0,
+    maximum: 2,
+    required: false,
   })
   @IsOptional()
   @IsNumber()
@@ -28,8 +33,11 @@ export class CompletionRequestDto {
   temperature?: number;
 
   @ApiProperty({
-    description: 'Maximum number of tokens',
+    description:
+      'Maximum number of tokens to generate in the completion. One token is roughly 4 characters for normal English text',
     example: 150,
+    minimum: 1,
+    required: false,
   })
   @IsOptional()
   @IsNumber()
@@ -37,8 +45,12 @@ export class CompletionRequestDto {
   max_tokens?: number;
 
   @ApiProperty({
-    description: 'Top-p parameter',
+    description:
+      'An alternative to sampling with temperature. Controls diversity via nucleus sampling where 1.0 means all tokens are considered',
     example: 0.9,
+    minimum: 0,
+    maximum: 1,
+    required: false,
   })
   @IsOptional()
   @IsNumber()
@@ -47,8 +59,12 @@ export class CompletionRequestDto {
   top_p?: number;
 
   @ApiProperty({
-    description: 'Frequency penalty',
-    example: 0,
+    description:
+      'Penalizes new tokens based on their existing frequency in the text. Positive values reduce repetition of frequently used words',
+    example: 0.5,
+    minimum: -2,
+    maximum: 2,
+    required: false,
   })
   @IsOptional()
   @IsNumber()
@@ -57,8 +73,12 @@ export class CompletionRequestDto {
   frequency_penalty?: number;
 
   @ApiProperty({
-    description: 'Presence penalty',
-    example: 0,
+    description:
+      'Penalizes new tokens based on whether they appear in the text so far. Positive values encourage the model to talk about new topics',
+    example: 0.6,
+    minimum: -2,
+    maximum: 2,
+    required: false,
   })
   @IsOptional()
   @IsNumber()
@@ -69,8 +89,10 @@ export class CompletionRequestDto {
 
 export class CompletionResponseDto {
   @ApiProperty({
-    description: 'Generated completion text',
-    example: 'The future of AI is bright and full of possibilities.',
+    description: 'AI-generated text completion based on the input prompt',
+    example:
+      'The future of AI is bright and full of possibilities, promising to revolutionize industries and enhance human capabilities.',
+    type: String,
   })
   @IsString()
   @IsNotEmpty()

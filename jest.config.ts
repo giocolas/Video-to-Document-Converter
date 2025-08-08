@@ -13,6 +13,7 @@ const config: Config = {
     '/node_modules/',
     '/dist/',
     '/src/main.ts',
+    'index.ts',
     '\\.module\\.ts',
     '\\.mock\\.ts',
   ],

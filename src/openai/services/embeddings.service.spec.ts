@@ -18,7 +18,7 @@ jest.mock('openai', () => {
 });
 
 // Import the service AFTER mocking OpenAI
-import { EmbeddingsService } from './embeddings.services';
+import { EmbeddingsService } from './embeddings.service';
 
 describe('EmbeddingsService', () => {
   let service: EmbeddingsService;

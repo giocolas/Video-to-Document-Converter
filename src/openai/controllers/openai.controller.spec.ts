@@ -2,16 +2,17 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ChatCompletion } from 'openai/resources/chat/completions';
 import { CreateEmbeddingResponse } from 'openai/resources/embeddings';
 import { OpenAIController } from './openai.controller';
-import { CompletionsService } from './services/completion.services';
-import { EmbeddingsService } from './services/embeddings.services';
+import { CompletionsService } from '../services/completion.service';
+import { EmbeddingsService } from '../services/embeddings.service';
 import {
   CompletionRequestDto,
   CompletionResponseDto,
-} from './dto/completion.dto';
+} from '../dto/completion.dto';
 import {
   EmbeddingsRequestDto,
   EmbeddingsResponseDto,
-} from './dto/embeddings.dto';
+} from '../dto/embeddings.dto';
+import { PromptRequestDto, PromptResponseDto } from '../dto/prompt.dto';
 
 describe('SRTController', () => {
   let controller: OpenAIController;
@@ -67,15 +68,16 @@ describe('SRTController', () => {
           provide: CompletionsService,
           useValue: {
             exec: jest.fn(),
-            user: jest.fn().mockImplementation((content: string) => ({
+            prompt: jest.fn(),
+            usrMsg: jest.fn().mockImplementation((content: string) => ({
               role: 'user' as const,
               content,
             })),
-            system: jest.fn().mockImplementation((content: string) => ({
+            sysMsg: jest.fn().mockImplementation((content: string) => ({
               role: 'system' as const,
               content,
             })),
-            assistant: jest.fn().mockImplementation((content: string) => ({
+            assistantMsg: jest.fn().mockImplementation((content: string) => ({
               role: 'assistant' as const,
               content,
             })),
@@ -214,6 +216,137 @@ describe('SRTController', () => {
         .mockRejectedValue(new Error(errorMessage));
 
       await expect(controller.complete(request)).rejects.toThrow(errorMessage);
+    });
+  });
+
+  describe('prompt', () => {
+    it('should return prompt completion response when valid request is provided', async () => {
+      const request: PromptRequestDto = {
+        text: 'Hello {{name}}!',
+        variables: { name: 'World' },
+      };
+      const expectedResponse: PromptResponseDto = {
+        completion: 'This is a test completion response',
+      };
+
+      jest
+        .spyOn(completionsService, 'prompt')
+        .mockResolvedValue(mockCompletionResponse);
+
+      const result = await controller.prompt(request);
+
+      const execSpy = jest.spyOn(completionsService, 'prompt');
+      expect(execSpy).toHaveBeenCalledWith(request.text, {
+        variables: request.variables,
+      });
+      expect(result).toEqual(expectedResponse);
+    });
+
+    it('should pass all optional parameters to prompt service', async () => {
+      const request: PromptRequestDto = {
+        text: 'Hello {{name}}! The weather is {{weather}}.',
+        variables: { name: 'Alice', weather: 'sunny' },
+        temperature: 0.7,
+        max_tokens: 150,
+        top_p: 0.9,
+        frequency_penalty: 0.2,
+        presence_penalty: 0.1,
+      };
+      const expectedResponse: PromptResponseDto = {
+        completion: 'This is a test completion response',
+      };
+
+      jest
+        .spyOn(completionsService, 'prompt')
+        .mockResolvedValue(mockCompletionResponse);
+
+      const result = await controller.prompt(request);
+
+      const execSpy = jest.spyOn(completionsService, 'prompt');
+      expect(execSpy).toHaveBeenCalledWith(request.text, {
+        variables: request.variables,
+      });
+      expect(result).toEqual(expectedResponse);
+    });
+
+    it('should handle empty completion response from prompt', async () => {
+      const request: PromptRequestDto = {
+        text: 'Test prompt {{variable}}',
+        variables: { variable: 'test' },
+      };
+      const mockEmptyResponse: ChatCompletion = {
+        ...mockCompletionResponse,
+        choices: [
+          {
+            ...mockCompletionResponse.choices[0],
+            message: {
+              role: 'assistant',
+              content: null,
+              refusal: null,
+            },
+          },
+        ],
+      };
+      const expectedResponse: PromptResponseDto = {
+        completion: '',
+      };
+
+      jest
+        .spyOn(completionsService, 'prompt')
+        .mockResolvedValue(mockEmptyResponse);
+
+      const result = await controller.prompt(request);
+
+      const execSpy = jest.spyOn(completionsService, 'prompt');
+      expect(execSpy).toHaveBeenCalledWith(request.text, {
+        variables: request.variables,
+      });
+      expect(result).toEqual(expectedResponse);
+    });
+
+    it('should handle prompt service errors', async () => {
+      const request: PromptRequestDto = {
+        text: 'Test prompt {{variable}}',
+        variables: { variable: 'test' },
+      };
+      const errorMessage = 'OpenAI prompt service error';
+
+      jest
+        .spyOn(completionsService, 'prompt')
+        .mockRejectedValue(new Error(errorMessage));
+
+      await expect(controller.prompt(request)).rejects.toThrow(errorMessage);
+    });
+
+    it('should handle complex variables object', async () => {
+      const request: PromptRequestDto = {
+        text: 'Process {{data.items}} with {{config.settings.mode}}',
+        variables: {
+          data: {
+            items: ['item1', 'item2', 'item3'],
+          },
+          config: {
+            settings: {
+              mode: 'advanced',
+            },
+          },
+        },
+      };
+      const expectedResponse: PromptResponseDto = {
+        completion: 'This is a test completion response',
+      };
+
+      jest
+        .spyOn(completionsService, 'prompt')
+        .mockResolvedValue(mockCompletionResponse);
+
+      const result = await controller.prompt(request);
+
+      const execSpy = jest.spyOn(completionsService, 'prompt');
+      expect(execSpy).toHaveBeenCalledWith(request.text, {
+        variables: request.variables,
+      });
+      expect(result).toEqual(expectedResponse);
     });
   });
 
