@@ -9,17 +9,17 @@ export class IndexSrtDto {
 Welcome to our video tutorial
 
 2
-00:00:05,500 --> 00:00:12,000
+00:00:06,500 --> 00:00:12,000
 Today we will learn about
 advanced web development techniques
 
 3
-00:00:12,500 --> 00:00:18,000
+00:00:13,500 --> 00:00:18,000
 First, let's discuss the importance
 of clean code architecture
 
 4
-00:00:18,500 --> 00:00:25,000
+00:00:18,500 --> 00:00:23,500
 We'll explore TypeScript features
 and how they improve code quality
 

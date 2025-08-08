@@ -11,8 +11,12 @@ export class SrtController {
   @Post('index')
   @ApiOperation({ summary: 'Index SRT content' })
   index(@Body() body: IndexSrtDto) {
+    const tokens = this.tokenizerService.tokenize(body.srt);
+    const compactedSrt = this.tokenizerService.toString(tokens);
+
     return {
-      tokens: this.tokenizerService.tokenize(body.srt),
+      tokens,
+      compactedSrt,
       srt: body.srt,
     };
   }

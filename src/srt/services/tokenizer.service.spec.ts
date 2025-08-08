@@ -398,4 +398,126 @@ text`;
       expect(result).toEqual([]);
     });
   });
+
+  describe('toString', () => {
+    it('should convert entries array to SRT string format', () => {
+      const entries: Array<[string, string, string]> = [
+        ['1', '00:00:01,000 --> 00:00:03,000', 'First subtitle'],
+        ['2', '00:00:05,000 --> 00:00:08,000', 'Second subtitle'],
+      ];
+
+      const result = service.toString(entries);
+
+      const expected = `1
+00:00:01,000 --> 00:00:03,000
+First subtitle
+
+2
+00:00:05,000 --> 00:00:08,000
+Second subtitle`;
+
+      expect(result).toBe(expected);
+    });
+
+    it('should handle single entry', () => {
+      const entries: Array<[string, string, string]> = [
+        ['1', '00:00:01,000 --> 00:00:03,000', 'Single subtitle'],
+      ];
+
+      const result = service.toString(entries);
+
+      const expected = `1
+00:00:01,000 --> 00:00:03,000
+Single subtitle`;
+
+      expect(result).toBe(expected);
+    });
+
+    it('should handle empty entries array', () => {
+      const entries: Array<[string, string, string]> = [];
+
+      const result = service.toString(entries);
+
+      expect(result).toBe('');
+    });
+
+    it('should handle entries with empty text', () => {
+      const entries: Array<[string, string, string]> = [
+        ['1', '00:00:01,000 --> 00:00:03,000', ''],
+        ['2', '00:00:05,000 --> 00:00:08,000', 'Normal text'],
+      ];
+
+      const result = service.toString(entries);
+
+      const expected = `1
+00:00:01,000 --> 00:00:03,000
+
+
+2
+00:00:05,000 --> 00:00:08,000
+Normal text`;
+
+      expect(result).toBe(expected);
+    });
+
+    it('should handle entries with multiline text', () => {
+      const entries: Array<[string, string, string]> = [
+        ['1', '00:00:01,000 --> 00:00:03,000', 'Line one\nLine two'],
+        ['2', '00:00:05,000 --> 00:00:08,000', 'Single line'],
+      ];
+
+      const result = service.toString(entries);
+
+      const expected = `1
+00:00:01,000 --> 00:00:03,000
+Line one
+Line two
+
+2
+00:00:05,000 --> 00:00:08,000
+Single line`;
+
+      expect(result).toBe(expected);
+    });
+
+    it('should handle special characters in text', () => {
+      const entries: Array<[string, string, string]> = [
+        ['1', '00:00:01,000 --> 00:00:03,000', 'Text with àèìòù and émojis 🎬'],
+        ['2', '00:00:05,000 --> 00:00:08,000', 'More special chars: @#$%^&*()'],
+      ];
+
+      const result = service.toString(entries);
+
+      const expected = `1
+00:00:01,000 --> 00:00:03,000
+Text with àèìòù and émojis 🎬
+
+2
+00:00:05,000 --> 00:00:08,000
+More special chars: @#$%^&*()`;
+
+      expect(result).toBe(expected);
+    });
+
+    it('should roundtrip: tokenize then toString should preserve structure', () => {
+      const originalSrt = `1
+00:00:01,000 --> 00:00:03,000
+First subtitle
+
+2
+00:00:05,000 --> 00:00:08,000
+Second subtitle`;
+
+      const tokenized = service.tokenize(originalSrt);
+      const reconstructed = service.toString(tokenized);
+
+      // Note: the structure should be preserved even if merging occurred
+      expect(reconstructed).toBeDefined();
+      expect(typeof reconstructed).toBe('string');
+
+      // Verify that retokenizing gives the same result
+      const retokenized = service.tokenize(reconstructed);
+      expect(retokenized).toEqual(tokenized);
+    });
+  });
 });

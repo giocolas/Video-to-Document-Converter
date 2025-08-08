@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
+type SubtitleEntry = [string, string, string]; // [number, timestamp, text]
+
 @Injectable()
 export class TokenizerService {
   // Splits the srt format: "00:00:00,280 --> 00:00:04,374"
@@ -54,7 +56,7 @@ export class TokenizerService {
     return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')},${ms.toString().padStart(3, '0')}`;
   }
 
-  tokenize(srt: string) {
+  tokenize(srt: string): SubtitleEntry[] {
     if (!srt || srt.trim() === '') {
       return [];
     }
@@ -117,6 +119,14 @@ export class TokenizerService {
     // Don't forget to add the last group
     if (currentGroup) result.push(currentGroup);
 
-    return result;
+    return result as SubtitleEntry[];
+  }
+
+  toString(entries: SubtitleEntry[]): string {
+    return entries
+      .map((entry) => {
+        return `${entry[0]}\n${entry[1]}\n${entry[2]}`;
+      })
+      .join('\n\n');
   }
 }
