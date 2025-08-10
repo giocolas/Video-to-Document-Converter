@@ -26,6 +26,7 @@ describe('OpenAI Configuration', () => {
       // Set environment variables for test
       process.env.OPENAI_HOST = 'https://api.openai.com';
       process.env.OPENAI_API_KEY = 'sk-test-key';
+      process.env.OPENAI_PROMPTS_BASE_PATH = '/path/to/prompts';
       process.env.OPENAI_COMPLETION_PATH = '/v1/chat/completions';
       process.env.OPENAI_COMPLETION_API_VERSION = '2024-02-01';
       process.env.OPENAI_COMPLETION_MODEL = 'gpt-4';
@@ -38,6 +39,7 @@ describe('OpenAI Configuration', () => {
       expect(config).toEqual({
         host: 'https://api.openai.com',
         apiKey: 'sk-test-key',
+        promptsBasePath: '/path/to/prompts',
         completionPath: '/v1/chat/completions',
         completionApiVersion: '2024-02-01',
         completionModel: 'gpt-4',
@@ -51,6 +53,7 @@ describe('OpenAI Configuration', () => {
       // Clear environment variables
       delete process.env.OPENAI_HOST;
       delete process.env.OPENAI_API_KEY;
+      delete process.env.OPENAI_PROMPTS_BASE_PATH;
       delete process.env.OPENAI_COMPLETION_PATH;
       delete process.env.OPENAI_COMPLETION_API_VERSION;
       delete process.env.OPENAI_COMPLETION_MODEL;
@@ -63,6 +66,7 @@ describe('OpenAI Configuration', () => {
       expect(config).toEqual({
         host: undefined,
         apiKey: undefined,
+        promptsBasePath: undefined,
         completionPath: undefined,
         completionApiVersion: undefined,
         completionModel: undefined,
@@ -76,6 +80,7 @@ describe('OpenAI Configuration', () => {
       // Set only some environment variables
       process.env.OPENAI_HOST = 'https://api.openai.com';
       process.env.OPENAI_API_KEY = 'sk-test-key';
+      delete process.env.OPENAI_PROMPTS_BASE_PATH;
       delete process.env.OPENAI_COMPLETION_PATH;
       delete process.env.OPENAI_COMPLETION_API_VERSION;
       delete process.env.OPENAI_COMPLETION_MODEL;
@@ -87,6 +92,7 @@ describe('OpenAI Configuration', () => {
 
       expect(config.host).toBe('https://api.openai.com');
       expect(config.apiKey).toBe('sk-test-key');
+      expect(config.promptsBasePath).toBeUndefined();
       expect(config.completionPath).toBeUndefined();
       expect(config.completionApiVersion).toBeUndefined();
       expect(config.completionModel).toBeUndefined();

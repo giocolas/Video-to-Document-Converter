@@ -18,12 +18,12 @@ export class SrtController {
     const tokens = this.tokenizerService.tokenize(body.srt);
     const compactedSrt = this.tokenizerService.toString(tokens);
 
-    const promptResult = await this.promptsService.analyzeSRT({
+    const analysis = await this.promptsService.analyzeSRT({
       srt: compactedSrt,
     });
 
     return {
-      result: promptResult,
+      result: analysis,
       tokens,
       compactedSrt,
       srt: body.srt,

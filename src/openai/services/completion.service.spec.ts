@@ -22,6 +22,7 @@ jest.mock('openai', () => {
 
 // Import the service AFTER mocking OpenAI
 import { CompletionsService } from './completion.service';
+import { PromptsService } from './prompts.service';
 
 describe('CompletionsService', () => {
   let service: CompletionsService;
@@ -65,6 +66,7 @@ describe('CompletionsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         CompletionsService,
+        PromptsService,
         {
           provide: ConfigService,
           useValue: {
@@ -98,6 +100,7 @@ describe('CompletionsService', () => {
       const moduleWithSpy: TestingModule = await Test.createTestingModule({
         providers: [
           CompletionsService,
+          PromptsService,
           {
             provide: ConfigService,
             useValue: mockConfigServiceWithSpy,
@@ -126,6 +129,7 @@ describe('CompletionsService', () => {
       const moduleWithMissingConfig = Test.createTestingModule({
         providers: [
           CompletionsService,
+          PromptsService,
           {
             provide: ConfigService,
             useValue: {
@@ -148,6 +152,7 @@ describe('CompletionsService', () => {
       const moduleWithMissingConfig = Test.createTestingModule({
         providers: [
           CompletionsService,
+          PromptsService,
           {
             provide: ConfigService,
             useValue: {
@@ -170,6 +175,7 @@ describe('CompletionsService', () => {
       const moduleWithMissingConfig = Test.createTestingModule({
         providers: [
           CompletionsService,
+          PromptsService,
           {
             provide: ConfigService,
             useValue: {
@@ -192,6 +198,7 @@ describe('CompletionsService', () => {
       const moduleWithMissingConfig = Test.createTestingModule({
         providers: [
           CompletionsService,
+          PromptsService,
           {
             provide: ConfigService,
             useValue: {
@@ -214,6 +221,7 @@ describe('CompletionsService', () => {
       const moduleWithMissingConfig = Test.createTestingModule({
         providers: [
           CompletionsService,
+          PromptsService,
           {
             provide: ConfigService,
             useValue: {
@@ -445,6 +453,114 @@ describe('CompletionsService', () => {
         'OpenAI API Error',
       );
     });
+
+    it('should load system message from prompt service when system starts with @', async () => {
+      const promptText = 'What is the capital of Italy?';
+      const systemPromptName = '@geography-expert';
+      const systemPromptContent =
+        'You are a geography expert specializing in European capitals.';
+      const expectedMessages = [
+        { role: 'system', content: systemPromptContent },
+        { role: 'user', content: promptText },
+      ];
+
+      // Create a spy on the promptsService.get method
+      const promptsService = service['promptsService'];
+      const promptsServiceSpy = jest
+        .spyOn(promptsService, 'get')
+        .mockResolvedValue(systemPromptContent);
+
+      mockOpenAIClient.chat.completions.create.mockResolvedValue(
+        mockCompletionResponse,
+      );
+
+      const result = await service.prompt(promptText, {
+        system: systemPromptName,
+      });
+
+      expect(promptsServiceSpy).toHaveBeenCalledWith('geography-expert');
+      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
+        model: mockConfig.OPENAI_COMPLETION_MODEL,
+        messages: expectedMessages,
+      });
+      expect(result).toEqual(mockCompletionResponse);
+
+      // Restore the spy
+      promptsServiceSpy.mockRestore();
+    });
+
+    it('should load prompt content from prompt service when prompt starts with @', async () => {
+      const promptName = '@capital-question';
+      const promptContent = 'What is the capital of {{country}}?';
+      const variables = { country: 'Italy' };
+      const expectedMessages = [
+        { role: 'user', content: 'What is the capital of Italy?' },
+      ];
+
+      // Create a spy on the promptsService.get method
+      const promptsService = service['promptsService'];
+      const promptsServiceSpy = jest
+        .spyOn(promptsService, 'get')
+        .mockResolvedValue(promptContent);
+
+      mockOpenAIClient.chat.completions.create.mockResolvedValue(
+        mockCompletionResponse,
+      );
+
+      const result = await service.prompt(promptName, {
+        variables,
+      });
+
+      expect(promptsServiceSpy).toHaveBeenCalledWith('capital-question');
+      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
+        model: mockConfig.OPENAI_COMPLETION_MODEL,
+        messages: expectedMessages,
+      });
+      expect(result).toEqual(mockCompletionResponse);
+
+      // Restore the spy
+      promptsServiceSpy.mockRestore();
+    });
+
+    it('should load both system and prompt content from prompt service when both start with @', async () => {
+      const systemPromptName = '@expert-system';
+      const promptName = '@analysis-prompt';
+      const systemPromptContent = 'You are an expert analyst.';
+      const promptContent = 'Analyze the following data: {{data}}';
+      const variables = { data: 'sample data' };
+      const expectedMessages = [
+        { role: 'system', content: systemPromptContent },
+        { role: 'user', content: 'Analyze the following data: sample data' },
+      ];
+
+      // Create a spy on the promptsService.get method
+      const promptsService = service['promptsService'];
+      const promptsServiceSpy = jest
+        .spyOn(promptsService, 'get')
+        .mockResolvedValueOnce(systemPromptContent) // First call for system
+        .mockResolvedValueOnce(promptContent); // Second call for prompt
+
+      mockOpenAIClient.chat.completions.create.mockResolvedValue(
+        mockCompletionResponse,
+      );
+
+      const result = await service.prompt(promptName, {
+        system: systemPromptName,
+        variables,
+      });
+
+      expect(promptsServiceSpy).toHaveBeenCalledWith('expert-system');
+      expect(promptsServiceSpy).toHaveBeenCalledWith('analysis-prompt');
+      expect(promptsServiceSpy).toHaveBeenCalledTimes(2);
+      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
+        model: mockConfig.OPENAI_COMPLETION_MODEL,
+        messages: expectedMessages,
+      });
+      expect(result).toEqual(mockCompletionResponse);
+
+      // Restore the spy
+      promptsServiceSpy.mockRestore();
+    });
   });
 
   describe('jsonPrompt', () => {
@@ -557,6 +673,52 @@ describe('CompletionsService', () => {
       await expect(service.jsonPrompt(promptText)).rejects.toThrow(
         'Failed to process prompt:',
       );
+    });
+
+    it('should load prompt content from prompt service in JSON prompt when prompt starts with @', async () => {
+      const promptName = '@json-generation';
+      const promptContent = 'Generate JSON for {{entity}}';
+      const variables = { entity: 'user' };
+      const jsonResponse = { id: 1, name: 'Test User' };
+      const mockJsonCompletionResponse: ChatCompletion = {
+        ...mockCompletionResponse,
+        choices: [
+          {
+            ...mockCompletionResponse.choices[0],
+            message: {
+              role: 'assistant',
+              content: JSON.stringify(jsonResponse),
+              refusal: null,
+            },
+          },
+        ],
+      };
+
+      // Create a spy on the promptsService.get method
+      const promptsService = service['promptsService'];
+      const promptsServiceSpy = jest
+        .spyOn(promptsService, 'get')
+        .mockResolvedValue(promptContent);
+
+      mockOpenAIClient.chat.completions.create.mockResolvedValue(
+        mockJsonCompletionResponse,
+      );
+
+      const [parsedResult, rawResponse] = await service.jsonPrompt(promptName, {
+        variables,
+      });
+
+      expect(promptsServiceSpy).toHaveBeenCalledWith('json-generation');
+      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
+        model: mockConfig.OPENAI_COMPLETION_MODEL,
+        messages: [{ role: 'user', content: 'Generate JSON for user' }],
+        response_format: { type: 'json_object' },
+      });
+      expect(parsedResult).toEqual(jsonResponse);
+      expect(rawResponse).toEqual(mockJsonCompletionResponse);
+
+      // Restore the spy
+      promptsServiceSpy.mockRestore();
     });
   });
 

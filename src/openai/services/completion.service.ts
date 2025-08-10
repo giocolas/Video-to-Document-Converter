@@ -7,6 +7,7 @@ import {
 } from 'openai/resources/chat/completions';
 import * as Mustache from 'mustache';
 import { OpenAIVariables } from '../openai.validation';
+import { PromptsService } from './prompts.service';
 import {
   Message,
   MessageRole,
@@ -21,7 +22,10 @@ export class CompletionsService {
 
   private readonly model: string;
 
-  constructor(private readonly configService: ConfigService<OpenAIVariables>) {
+  constructor(
+    private readonly configService: ConfigService<OpenAIVariables>,
+    private readonly promptsService: PromptsService,
+  ) {
     this.logger.log('Initializing OpenAI Completions Service');
 
     const host = this.configService.get<string>('OPENAI_HOST');
@@ -169,8 +173,22 @@ export class CompletionsService {
   ): Promise<CompletionResult> {
     const { system, variables = {}, ...rest } = options || {};
 
-    const messages: Message[] = system ? [this.sysMsg(system)] : [];
-    messages.push(this.usrMsg(prompt));
+    // Handle system message if it starts with @
+    let systemContent = system;
+    if (system?.startsWith('@')) {
+      systemContent = await this.promptsService.get(system.slice(1));
+    }
+
+    // Handle prompt if it starts with @
+    let promptContent = prompt;
+    if (prompt.startsWith('@')) {
+      promptContent = await this.promptsService.get(prompt.slice(1));
+    }
+
+    const messages: Message[] = systemContent
+      ? [this.sysMsg(systemContent)]
+      : [];
+    messages.push(this.usrMsg(promptContent));
 
     return this.template(messages, variables, rest);
   }

@@ -20,6 +20,29 @@ export const validationSchema = Joi.object({
 
   // OpenAI Configuration
   ...openaiValidationSchema.describe(),
+  // OPENAI_HOST: openaiValidationSchema.extract('OPENAI_HOST'),
+  // OPENAI_API_KEY: openaiValidationSchema.extract('OPENAI_API_KEY'),
+  // OPENAI_PROMPTS_BASE_PATH: openaiValidationSchema.extract(
+  //   'OPENAI_PROMPTS_BASE_PATH',
+  // ),
+  // OPENAI_COMPLETION_PATH: openaiValidationSchema.extract(
+  //   'OPENAI_COMPLETION_PATH',
+  // ),
+  // OPENAI_COMPLETION_API_VERSION: openaiValidationSchema.extract(
+  //   'OPENAI_COMPLETION_API_VERSION',
+  // ),
+  // OPENAI_COMPLETION_MODEL: openaiValidationSchema.extract(
+  //   'OPENAI_COMPLETION_MODEL',
+  // ),
+  // OPENAI_EMBEDDINGS_PATH: openaiValidationSchema.extract(
+  //   'OPENAI_EMBEDDINGS_PATH',
+  // ),
+  // OPENAI_EMBEDDINGS_API_VERSION: openaiValidationSchema.extract(
+  //   'OPENAI_EMBEDDINGS_API_VERSION',
+  // ),
+  // OPENAI_EMBEDDINGS_MODEL: openaiValidationSchema.extract(
+  //   'OPENAI_EMBEDDINGS_MODEL',
+  // ),
 });
 
 interface BaseEnvironmentVariables {

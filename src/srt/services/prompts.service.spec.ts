@@ -78,33 +78,12 @@ Let's start with an example`;
       const result = await service.analyzeSRT({ srt: mockSrtContent });
 
       const jsonPromptSpy = jest.spyOn(mockCompletionsService, 'jsonPrompt');
-      expect(jsonPromptSpy).toHaveBeenCalledWith(
-        `
-  Subtitle text:
-  ---
-  {{srt}}`,
-        {
-          system: `
-  Analyze the subtitle text below and return a JSON object:
-  {
-    "video_type": "<presentation|meeting|tutorial|interview|other>",
-    "title": "<video title, max 10 words>",
-    "abstract": "<video abstract, 1-2 sentences>",
-    "main_topics": [
-      {
-        "start_at": "<hh:mm:ss>",
-        "end_at": "<hh:mm:ss>",
-        "title": "<topic title, max 10 words>",
-        "abstract": "<topic abstract, 1-2 sentences>"
-      },
-      ...
-    ]
-  }`,
-          variables: {
-            srt: mockSrtContent,
-          },
+      expect(jsonPromptSpy).toHaveBeenCalledWith('@srt-index-user', {
+        system: '@srt-index-system',
+        variables: {
+          srt: mockSrtContent,
         },
-      );
+      });
 
       expect(result).toEqual(expectedAnalysis);
     });
@@ -126,33 +105,12 @@ Let's start with an example`;
       const result = await service.analyzeSRT({ srt: emptySrtContent });
 
       const jsonPromptSpy = jest.spyOn(mockCompletionsService, 'jsonPrompt');
-      expect(jsonPromptSpy).toHaveBeenCalledWith(
-        `
-  Subtitle text:
-  ---
-  {{srt}}`,
-        {
-          system: `
-  Analyze the subtitle text below and return a JSON object:
-  {
-    "video_type": "<presentation|meeting|tutorial|interview|other>",
-    "title": "<video title, max 10 words>",
-    "abstract": "<video abstract, 1-2 sentences>",
-    "main_topics": [
-      {
-        "start_at": "<hh:mm:ss>",
-        "end_at": "<hh:mm:ss>",
-        "title": "<topic title, max 10 words>",
-        "abstract": "<topic abstract, 1-2 sentences>"
-      },
-      ...
-    ]
-  }`,
-          variables: {
-            srt: emptySrtContent,
-          },
+      expect(jsonPromptSpy).toHaveBeenCalledWith('@srt-index-user', {
+        system: '@srt-index-system',
+        variables: {
+          srt: emptySrtContent,
         },
-      );
+      });
 
       expect(result).toEqual(expectedAnalysis);
     });
@@ -208,33 +166,12 @@ Topics include:
       const result = await service.analyzeSRT({ srt: complexSrtContent });
 
       const jsonPromptSpy = jest.spyOn(mockCompletionsService, 'jsonPrompt');
-      expect(jsonPromptSpy).toHaveBeenCalledWith(
-        `
-  Subtitle text:
-  ---
-  {{srt}}`,
-        {
-          system: `
-  Analyze the subtitle text below and return a JSON object:
-  {
-    "video_type": "<presentation|meeting|tutorial|interview|other>",
-    "title": "<video title, max 10 words>",
-    "abstract": "<video abstract, 1-2 sentences>",
-    "main_topics": [
-      {
-        "start_at": "<hh:mm:ss>",
-        "end_at": "<hh:mm:ss>",
-        "title": "<topic title, max 10 words>",
-        "abstract": "<topic abstract, 1-2 sentences>"
-      },
-      ...
-    ]
-  }`,
-          variables: {
-            srt: complexSrtContent,
-          },
+      expect(jsonPromptSpy).toHaveBeenCalledWith('@srt-index-user', {
+        system: '@srt-index-system',
+        variables: {
+          srt: complexSrtContent,
         },
-      );
+      });
 
       expect(result).toEqual(expectedAnalysis);
     });
@@ -296,33 +233,12 @@ Sure, I completed the authentication feature`;
       );
 
       const jsonPromptSpy = jest.spyOn(mockCompletionsService, 'jsonPrompt');
-      expect(jsonPromptSpy).toHaveBeenCalledWith(
-        `
-  Subtitle text:
-  ---
-  {{srt}}`,
-        {
-          system: `
-  Analyze the subtitle text below and return a JSON object:
-  {
-    "video_type": "<presentation|meeting|tutorial|interview|other>",
-    "title": "<video title, max 10 words>",
-    "abstract": "<video abstract, 1-2 sentences>",
-    "main_topics": [
-      {
-        "start_at": "<hh:mm:ss>",
-        "end_at": "<hh:mm:ss>",
-        "title": "<topic title, max 10 words>",
-        "abstract": "<topic abstract, 1-2 sentences>"
-      },
-      ...
-    ]
-  }`,
-          variables: {
-            srt: srtContent,
-          },
+      expect(jsonPromptSpy).toHaveBeenCalledWith('@srt-index-user', {
+        system: '@srt-index-system',
+        variables: {
+          srt: srtContent,
         },
-      );
+      });
     });
 
     it('should handle long SRT content with multiple topics', async () => {

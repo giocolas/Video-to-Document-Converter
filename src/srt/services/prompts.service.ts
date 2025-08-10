@@ -32,28 +32,10 @@ export class PromptsService {
    * @returns The AI response with video analysis
    */
   analyzeSRT(values: { srt: string }): Promise<VideoAnalysis> {
-    const system = `
-  Analyze the subtitle text below and return a JSON object:
-  {
-    "video_type": "<presentation|meeting|tutorial|interview|other>",
-    "title": "<video title, max 10 words>",
-    "abstract": "<video abstract, 1-2 sentences>",
-    "main_topics": [
-      {
-        "start_at": "<hh:mm:ss>",
-        "end_at": "<hh:mm:ss>",
-        "title": "<topic title, max 10 words>",
-        "abstract": "<topic abstract, 1-2 sentences>"
-      },
-      ...
-    ]
-  }`;
-
-    const message = `
-  Subtitle text:
-  ---
-  {{srt}}`;
-
-    return this.prompt<VideoAnalysis>(system, message, values);
+    return this.prompt<VideoAnalysis>(
+      '@srt-index-system',
+      '@srt-index-user',
+      values,
+    );
   }
 }

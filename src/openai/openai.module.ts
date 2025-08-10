@@ -4,6 +4,7 @@ import openaiConfig, { openaiValidation } from './openai.config';
 import { OpenAIController } from './controllers/openai.controller';
 import { CompletionsService } from './services/completion.service';
 import { EmbeddingsService } from './services/embeddings.service';
+import { PromptsService } from './services/prompts.service';
 
 @Module({
   imports: [
@@ -11,7 +12,7 @@ import { EmbeddingsService } from './services/embeddings.service';
     ConfigModule.forFeature(openaiValidation),
   ],
   controllers: [OpenAIController],
-  providers: [CompletionsService, EmbeddingsService],
+  providers: [CompletionsService, EmbeddingsService, PromptsService],
   exports: [CompletionsService, EmbeddingsService],
 })
 export class OpenAIModule {}
