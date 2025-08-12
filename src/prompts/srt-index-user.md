@@ -1,5 +1,0 @@
-Subtitle text:
-
----
-
-{{srt}}

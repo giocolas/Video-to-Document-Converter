@@ -129,4 +129,13 @@ export class TokenizerService {
       })
       .join('\n\n');
   }
+
+  asText(entries: SubtitleEntry[], limit: number = 100000): string {
+    return entries
+      .slice(0, limit)
+      .map((entry) => {
+        return `${entry[2]}`;
+      })
+      .join('\n');
+  }
 }

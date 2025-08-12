@@ -1,25 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { CompletionsService } from '../../openai';
-import { VideoAnalysis } from '../dto/video-analysis.dto';
 
 @Injectable()
 export class PromptsService {
   constructor(private readonly completionsService: CompletionsService) {}
 
   /**
-   * Prompt the AI with sa system message and a message, and return the response as a JSON object
-   * @param system The system message
+   * Execute prompt and return their results as JSON objects
    * @param message The message to prompt the AI with
    * @param variables The variables to pass to the AI
    * @returns The response from the AI
    */
-  private async prompt<T>(
-    system: string,
-    message: string,
-    variables: Record<string, any>,
-  ): Promise<T> {
+  async asJson<T>(message: string, variables: Record<string, any>): Promise<T> {
     const [data] = await this.completionsService.jsonPrompt<T>(message, {
-      system,
       variables,
     });
 
@@ -27,15 +20,23 @@ export class PromptsService {
   }
 
   /**
-   * Analyze SRT content and return structured video analysis
-   * @param values Object containing srt variable for the template
-   * @returns The AI response with video analysis
+   * Execute multiple prompts and return their results as JSON objects
+   * @param prompts The list of prompts to execute
+   * @param variables The variables to pass to the AI
+   * @returns The responses from the AI as an array of JSON objects
    */
-  analyzeSRT(values: { srt: string }): Promise<VideoAnalysis> {
-    return this.prompt<VideoAnalysis>(
-      '@srt-index-system',
-      '@srt-index-user',
-      values,
+  async asManyJson<T extends Record<string, any>[]>(
+    prompts: string[],
+    variables: Record<string, any>,
+  ): Promise<T> {
+    const res = await Promise.all(
+      prompts.map((prompt) =>
+        this.completionsService.jsonPrompt(prompt, {
+          variables,
+        }),
+      ),
     );
+
+    return res.map((r) => r[0]) as T;
   }
 }

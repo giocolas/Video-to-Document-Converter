@@ -399,6 +399,128 @@ text`;
     });
   });
 
+  describe('asText', () => {
+    it('should convert entries array to plain text', () => {
+      const entries: Array<[string, string, string]> = [
+        ['1', '00:00:01,000 --> 00:00:03,000', 'First subtitle'],
+        ['2', '00:00:05,000 --> 00:00:08,000', 'Second subtitle'],
+      ];
+
+      const result = service.asText(entries);
+
+      const expected = `First subtitle
+Second subtitle`;
+
+      expect(result).toBe(expected);
+    });
+
+    it('should handle single entry', () => {
+      const entries: Array<[string, string, string]> = [
+        ['1', '00:00:01,000 --> 00:00:03,000', 'Single subtitle'],
+      ];
+
+      const result = service.asText(entries);
+
+      expect(result).toBe('Single subtitle');
+    });
+
+    it('should handle empty entries array', () => {
+      const entries: Array<[string, string, string]> = [];
+
+      const result = service.asText(entries);
+
+      expect(result).toBe('');
+    });
+
+    it('should handle entries with empty text', () => {
+      const entries: Array<[string, string, string]> = [
+        ['1', '00:00:01,000 --> 00:00:03,000', ''],
+        ['2', '00:00:05,000 --> 00:00:08,000', 'Normal text'],
+      ];
+
+      const result = service.asText(entries);
+
+      const expected = `
+Normal text`;
+
+      expect(result).toBe(expected);
+    });
+
+    it('should handle entries with multiline text', () => {
+      const entries: Array<[string, string, string]> = [
+        ['1', '00:00:01,000 --> 00:00:03,000', 'Line one\nLine two'],
+        ['2', '00:00:05,000 --> 00:00:08,000', 'Single line'],
+      ];
+
+      const result = service.asText(entries);
+
+      const expected = `Line one
+Line two
+Single line`;
+
+      expect(result).toBe(expected);
+    });
+
+    it('should respect limit parameter', () => {
+      const entries: Array<[string, string, string]> = [
+        ['1', '00:00:01,000 --> 00:00:03,000', 'First'],
+        ['2', '00:00:05,000 --> 00:00:08,000', 'Second'],
+        ['3', '00:00:10,000 --> 00:00:12,000', 'Third'],
+      ];
+
+      const result = service.asText(entries, 2);
+
+      const expected = `First
+Second`;
+
+      expect(result).toBe(expected);
+    });
+
+    it('should use default limit when not provided', () => {
+      const manyEntries: Array<[string, string, string]> = [];
+      for (let i = 1; i <= 100005; i++) {
+        manyEntries.push([
+          i.toString(),
+          '00:00:00,000 --> 00:00:01,000',
+          `Entry ${i}`,
+        ]);
+      }
+
+      const result = service.asText(manyEntries);
+
+      // Should only include first 100000 entries due to default limit
+      expect(result.split('\n')).toHaveLength(100000);
+      expect(result).toContain('Entry 1');
+      expect(result).toContain('Entry 100000');
+      expect(result).not.toContain('Entry 100001');
+    });
+
+    it('should handle limit larger than entries length', () => {
+      const entries: Array<[string, string, string]> = [
+        ['1', '00:00:01,000 --> 00:00:03,000', 'First'],
+        ['2', '00:00:05,000 --> 00:00:08,000', 'Second'],
+      ];
+
+      const result = service.asText(entries, 10);
+
+      const expected = `First
+Second`;
+
+      expect(result).toBe(expected);
+    });
+
+    it('should handle zero limit', () => {
+      const entries: Array<[string, string, string]> = [
+        ['1', '00:00:01,000 --> 00:00:03,000', 'First'],
+        ['2', '00:00:05,000 --> 00:00:08,000', 'Second'],
+      ];
+
+      const result = service.asText(entries, 0);
+
+      expect(result).toBe('');
+    });
+  });
+
   describe('toString', () => {
     it('should convert entries array to SRT string format', () => {
       const entries: Array<[string, string, string]> = [

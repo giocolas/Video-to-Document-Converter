@@ -1,7 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { PromptsService } from './prompts.service';
 import { CompletionsService } from '../../openai';
-import { VideoAnalysis } from '../dto/video-analysis.dto';
 
 describe('PromptsService', () => {
   let service: PromptsService;
@@ -30,8 +29,8 @@ describe('PromptsService', () => {
     expect(service).toBeDefined();
   });
 
-  describe('analyzeSRT', () => {
-    it('should analyze SRT content and return structured video analysis', async () => {
+  describe('asJson', () => {
+    it('should analyze simple content', async () => {
       const mockSrtContent = `1
 00:00:00,000 --> 00:00:05,000
 Welcome to the programming course
@@ -44,180 +43,37 @@ Today we will learn about variables
 00:00:10,000 --> 00:00:15,000
 Let's start with an example`;
 
-      const expectedAnalysis: VideoAnalysis = {
-        video_type: 'tutorial',
-        title: 'Programming Course Introduction',
-        abstract: 'An introductory programming course covering basic concepts.',
-        main_topics: [
-          {
-            start_at: '00:00:00',
-            end_at: '00:00:05',
-            title: 'Course Welcome',
-            abstract: 'Introduction to the programming course.',
-          },
-          {
-            start_at: '00:00:05',
-            end_at: '00:00:10',
-            title: 'Variables Topic',
-            abstract: 'Learning about variables in programming.',
-          },
-          {
-            start_at: '00:00:10',
-            end_at: '00:00:15',
-            title: 'Practical Example',
-            abstract: 'Starting with a practical example.',
-          },
-        ],
-      };
-
       mockCompletionsService.jsonPrompt.mockResolvedValue([
-        expectedAnalysis,
+        mockSrtContent,
         {} as any,
       ]);
 
-      const result = await service.analyzeSRT({ srt: mockSrtContent });
+      const result = await service.asJson(mockSrtContent, []);
 
       const jsonPromptSpy = jest.spyOn(mockCompletionsService, 'jsonPrompt');
-      expect(jsonPromptSpy).toHaveBeenCalledWith('@srt-index-user', {
-        system: '@srt-index-system',
-        variables: {
-          srt: mockSrtContent,
-        },
+      expect(jsonPromptSpy).toHaveBeenCalledWith(mockSrtContent, {
+        variables: [],
       });
 
-      expect(result).toEqual(expectedAnalysis);
+      expect(result).toEqual(mockSrtContent);
     });
 
     it('should handle empty SRT content', async () => {
       const emptySrtContent = '';
-      const expectedAnalysis: VideoAnalysis = {
-        video_type: 'other',
-        title: 'Empty Video',
-        abstract: 'No content available for analysis.',
-        main_topics: [],
-      };
 
       mockCompletionsService.jsonPrompt.mockResolvedValue([
-        expectedAnalysis,
+        emptySrtContent,
         {} as any,
       ]);
 
-      const result = await service.analyzeSRT({ srt: emptySrtContent });
+      const result = await service.asJson(emptySrtContent, []);
 
       const jsonPromptSpy = jest.spyOn(mockCompletionsService, 'jsonPrompt');
-      expect(jsonPromptSpy).toHaveBeenCalledWith('@srt-index-user', {
-        system: '@srt-index-system',
-        variables: {
-          srt: emptySrtContent,
-        },
+      expect(jsonPromptSpy).toHaveBeenCalledWith(emptySrtContent, {
+        variables: [],
       });
 
-      expect(result).toEqual(expectedAnalysis);
-    });
-
-    it('should handle SRT content with special characters and formatting', async () => {
-      const complexSrtContent = `1
-00:00:00,000 --> 00:00:05,000
-<i>Welcome to the <b>Advanced</b> Course!</i>
-
-2
-00:00:05,000 --> 00:00:10,000
-Topics include:
-- Object-Oriented Programming
-- Design Patterns
-- Best Practices
-
-3
-00:00:10,000 --> 00:00:15,000
-"Let's dive into the details," said the instructor.`;
-
-      const expectedAnalysis: VideoAnalysis = {
-        video_type: 'tutorial',
-        title: 'Advanced Programming Course',
-        abstract:
-          'An advanced course covering OOP, design patterns, and best practices.',
-        main_topics: [
-          {
-            start_at: '00:00:00',
-            end_at: '00:00:05',
-            title: 'Course Introduction',
-            abstract: 'Welcome to the advanced programming course.',
-          },
-          {
-            start_at: '00:00:05',
-            end_at: '00:00:10',
-            title: 'Course Topics Overview',
-            abstract: 'Overview of advanced programming topics.',
-          },
-          {
-            start_at: '00:00:10',
-            end_at: '00:00:15',
-            title: 'Instructor Introduction',
-            abstract: 'Instructor preparing to dive into details.',
-          },
-        ],
-      };
-
-      mockCompletionsService.jsonPrompt.mockResolvedValue([
-        expectedAnalysis,
-        {} as any,
-      ]);
-
-      const result = await service.analyzeSRT({ srt: complexSrtContent });
-
-      const jsonPromptSpy = jest.spyOn(mockCompletionsService, 'jsonPrompt');
-      expect(jsonPromptSpy).toHaveBeenCalledWith('@srt-index-user', {
-        system: '@srt-index-system',
-        variables: {
-          srt: complexSrtContent,
-        },
-      });
-
-      expect(result).toEqual(expectedAnalysis);
-    });
-
-    it('should handle different video types correctly', async () => {
-      const meetingSrtContent = `1
-00:00:00,000 --> 00:00:05,000
-Good morning everyone, let's start our weekly standup
-
-2
-00:00:05,000 --> 00:00:10,000
-John, can you update us on your progress?
-
-3
-00:00:10,000 --> 00:00:15,000
-Sure, I completed the authentication feature`;
-
-      const expectedMeetingAnalysis: VideoAnalysis = {
-        video_type: 'meeting',
-        title: 'Weekly Team Standup',
-        abstract: 'Team standup meeting discussing project progress.',
-        main_topics: [
-          {
-            start_at: '00:00:00',
-            end_at: '00:00:05',
-            title: 'Meeting Start',
-            abstract: 'Opening of the weekly standup meeting.',
-          },
-          {
-            start_at: '00:00:05',
-            end_at: '00:00:15',
-            title: 'Progress Updates',
-            abstract: 'Team members sharing their progress updates.',
-          },
-        ],
-      };
-
-      mockCompletionsService.jsonPrompt.mockResolvedValue([
-        expectedMeetingAnalysis,
-        {} as any,
-      ]);
-
-      const result = await service.analyzeSRT({ srt: meetingSrtContent });
-
-      expect(result.video_type).toBe('meeting');
-      expect(result).toEqual(expectedMeetingAnalysis);
+      expect(result).toEqual(emptySrtContent);
     });
 
     it('should handle errors from CompletionsService', async () => {
@@ -228,88 +84,69 @@ Sure, I completed the authentication feature`;
         new Error(errorMessage),
       );
 
-      await expect(service.analyzeSRT({ srt: srtContent })).rejects.toThrow(
+      await expect(service.asJson(srtContent, [])).rejects.toThrow(
         errorMessage,
       );
 
       const jsonPromptSpy = jest.spyOn(mockCompletionsService, 'jsonPrompt');
-      expect(jsonPromptSpy).toHaveBeenCalledWith('@srt-index-user', {
-        system: '@srt-index-system',
-        variables: {
-          srt: srtContent,
-        },
+      expect(jsonPromptSpy).toHaveBeenCalledWith(srtContent, {
+        variables: [],
       });
     });
+  });
 
-    it('should handle long SRT content with multiple topics', async () => {
-      const longSrtContent = `1
-00:00:00,000 --> 00:00:10,000
-Today we're going to learn about web development
+  describe('asManyJson', () => {
+    it('should execute multiple prompts and return their results as JSON objects', async () => {
+      const prompts = ['@prompt1', '@prompt2'];
+      const variables = { key: 'value' };
+      const mockResponses = [{ data: 'response1' }, { data: 'response2' }];
 
-2
-00:00:10,000 --> 00:00:20,000
-First, let's talk about HTML basics
-
-3
-00:00:20,000 --> 00:00:30,000
-HTML stands for HyperText Markup Language
-
-4
-00:00:30,000 --> 00:00:40,000
-Now let's move on to CSS styling
-
-5
-00:00:40,000 --> 00:00:50,000
-CSS controls the visual presentation
-
-6
-00:00:50,000 --> 00:01:00,000
-Finally, we'll discuss JavaScript functionality`;
-
-      const expectedLongAnalysis: VideoAnalysis = {
-        video_type: 'tutorial',
-        title: 'Complete Web Development Guide',
-        abstract:
-          'Comprehensive tutorial covering HTML, CSS, and JavaScript fundamentals.',
-        main_topics: [
-          {
-            start_at: '00:00:00',
-            end_at: '00:00:10',
-            title: 'Introduction',
-            abstract: 'Introduction to web development concepts.',
-          },
-          {
-            start_at: '00:00:10',
-            end_at: '00:00:30',
-            title: 'HTML Basics',
-            abstract: 'Understanding HTML and its fundamentals.',
-          },
-          {
-            start_at: '00:00:30',
-            end_at: '00:00:50',
-            title: 'CSS Styling',
-            abstract: 'Learning CSS for visual presentation.',
-          },
-          {
-            start_at: '00:00:50',
-            end_at: '00:01:00',
-            title: 'JavaScript Functionality',
-            abstract: 'Introduction to JavaScript programming.',
-          },
-        ],
-      };
-
-      mockCompletionsService.jsonPrompt.mockResolvedValue([
-        expectedLongAnalysis,
+      mockCompletionsService.jsonPrompt.mockResolvedValueOnce([
+        mockResponses[0],
+        {} as any,
+      ]);
+      mockCompletionsService.jsonPrompt.mockResolvedValueOnce([
+        mockResponses[1],
         {} as any,
       ]);
 
-      const result = await service.analyzeSRT({ srt: longSrtContent });
+      const result = await service.asManyJson(prompts, variables);
 
-      expect(result).toEqual(expectedLongAnalysis);
-      expect(result.main_topics).toHaveLength(4);
-      expect(result.main_topics[0].title).toBe('Introduction');
-      expect(result.main_topics[3].title).toBe('JavaScript Functionality');
+      const jsonPromptSpy = jest.spyOn(mockCompletionsService, 'jsonPrompt');
+      expect(jsonPromptSpy).toHaveBeenCalledTimes(2);
+      expect(jsonPromptSpy).toHaveBeenNthCalledWith(1, '@prompt1', {
+        variables,
+      });
+      expect(jsonPromptSpy).toHaveBeenNthCalledWith(2, '@prompt2', {
+        variables,
+      });
+      expect(result).toEqual(mockResponses);
+    });
+
+    it('should handle empty prompts array', async () => {
+      const result = await service.asManyJson([], {});
+
+      expect(result).toEqual([]);
+    });
+
+    it('should handle errors in one of the prompts', async () => {
+      const prompts = ['@prompt1', '@prompt2'];
+      const variables = { key: 'value' };
+
+      mockCompletionsService.jsonPrompt.mockResolvedValueOnce([
+        { data: 'response1' },
+        {} as any,
+      ]);
+      mockCompletionsService.jsonPrompt.mockRejectedValueOnce(
+        new Error('Error in prompt2'),
+      );
+
+      await expect(service.asManyJson(prompts, variables)).rejects.toThrow(
+        'Error in prompt2',
+      );
+
+      const jsonPromptSpy = jest.spyOn(mockCompletionsService, 'jsonPrompt');
+      expect(jsonPromptSpy).toHaveBeenCalledTimes(2);
     });
   });
 });
