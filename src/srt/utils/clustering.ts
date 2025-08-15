@@ -1,0 +1,106 @@
+/* eslint-disable @typescript-eslint/no-unsafe-assignment */
+/* eslint-disable @typescript-eslint/no-unsafe-call */
+import { agnes } from 'ml-hclust';
+import * as cosineSimilarity from 'cosine-similarity';
+import { SRTToken } from './tokenizer';
+
+export interface SRTTokenWithEmbeddings extends SRTToken {
+  embedding: number[];
+}
+
+export const clusterByTime = (tokens: SRTToken[], time: number): SRTToken[] => {
+  const clusters = tokens.reduce<SRTToken[][]>((acc, token) => {
+    if (acc.length === 0) {
+      acc.push([token]);
+    } else {
+      const lastCluster = acc[acc.length - 1];
+      if (token.start - lastCluster[lastCluster.length - 1].end <= time) {
+        lastCluster.push(token);
+      } else {
+        acc.push([token]);
+      }
+    }
+    return acc;
+  }, []);
+
+  // Merge tokens in each cluster
+  return clusters.map((cluster, index) => {
+    if (cluster.length === 1) {
+      return { ...cluster[0], id: index + 1 };
+    }
+
+    return {
+      id: index + 1,
+      start: cluster[0].start,
+      end: cluster[cluster.length - 1].end,
+      text: cluster
+        .map((t) => t.text)
+        .join(' ')
+        .trim(),
+    };
+  });
+};
+
+// === COSINE DISTANCE ===
+function cosineDistance(a: number[], b: number[]): number {
+  return 1 - cosineSimilarity(a, b);
+}
+
+export const clusterByMeaning = (
+  tokens: SRTTokenWithEmbeddings[],
+  distanceThreshold = 0.3,
+): SRTTokenWithEmbeddings[][] => {
+  const vectors = tokens.map((t) => t.embedding);
+  const n = vectors.length;
+
+  // === Build distance matrix ===
+  const distanceMatrix: number[][] = Array.from({ length: n }, (_, i) =>
+    Array.from({ length: n }, (_, j) =>
+      i === j ? 0 : cosineDistance(vectors[i], vectors[j]),
+    ),
+  );
+
+  // === Agglomerative clustering ===
+  const tree = agnes(distanceMatrix, { method: 'average' });
+
+  // === Cut tree by distance threshold
+  const clusterNodes = tree.cut(distanceThreshold);
+
+  // === Convert clusters to label array
+  const clusterLabels: number[] = Array(tokens.length).fill(-1);
+  clusterNodes.forEach((node, clusterId) => {
+    const indexes: number[] = [];
+
+    const collectIndexes = (n: typeof node): void => {
+      if (n.isLeaf) {
+        indexes.push(n.index);
+      } else {
+        collectIndexes(n.children[0]);
+        collectIndexes(n.children[1]);
+      }
+    };
+
+    collectIndexes(node);
+    indexes.forEach((i) => {
+      clusterLabels[i] = clusterId;
+    });
+  });
+
+  // === Group tokens by cluster label
+  const clustersMap = new Map<number, SRTTokenWithEmbeddings[]>();
+  tokens.forEach((token, i) => {
+    const label = clusterLabels[i];
+    if (!clustersMap.has(label)) clustersMap.set(label, []);
+    clustersMap.get(label)!.push(token);
+  });
+
+  // === Sort tokens inside each group by id
+  const sortedClusters: SRTTokenWithEmbeddings[][] = Array.from(
+    clustersMap.values(),
+  ).map((group) => group.sort((a, b) => a.id - b.id));
+
+  // === Sort all groups by the first token's id
+  sortedClusters.sort((a, b) => a[0].id - b[0].id);
+
+  return sortedClusters;
+};
