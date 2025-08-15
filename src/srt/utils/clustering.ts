@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
-/* eslint-disable @typescript-eslint/no-unsafe-call */
 import { agnes } from 'ml-hclust';
 import * as cosineSimilarity from 'cosine-similarity';
 import { SRTToken } from './tokenizer';
@@ -14,10 +12,17 @@ export const clusterByTime = (tokens: SRTToken[], time: number): SRTToken[] => {
       acc.push([token]);
     } else {
       const lastCluster = acc[acc.length - 1];
-      if (token.start - lastCluster[lastCluster.length - 1].end <= time) {
-        lastCluster.push(token);
-      } else {
+      const lastToken = lastCluster[lastCluster.length - 1];
+      const timeDiff = token.start - lastToken.end;
+      const endsWithPeriod = lastToken.text.trim().endsWith('.');
+
+      // Start a new cluster if:
+      // 1. Time difference exceeds threshold OR
+      // 2. Previous token ends with a period
+      if (timeDiff > time || endsWithPeriod) {
         acc.push([token]);
+      } else {
+        lastCluster.push(token);
       }
     }
     return acc;
@@ -42,9 +47,10 @@ export const clusterByTime = (tokens: SRTToken[], time: number): SRTToken[] => {
 };
 
 // === COSINE DISTANCE ===
-function cosineDistance(a: number[], b: number[]): number {
+const cosineDistance = (a: number[], b: number[]): number => {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-call
   return 1 - cosineSimilarity(a, b);
-}
+};
 
 export const clusterByMeaning = (
   tokens: SRTTokenWithEmbeddings[],
@@ -67,6 +73,7 @@ export const clusterByMeaning = (
   const clusterNodes = tree.cut(distanceThreshold);
 
   // === Convert clusters to label array
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
   const clusterLabels: number[] = Array(tokens.length).fill(-1);
   clusterNodes.forEach((node, clusterId) => {
     const indexes: number[] = [];
