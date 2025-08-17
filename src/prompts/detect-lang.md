@@ -4,8 +4,8 @@ Produce the output in JSON format:
 
 ```json
 {
-    "lang": "it|en|es|...",
-    "name": "Italian|English|Spanish|...
+  "id": "it|en|es|...",
+  "name": "Italian|English|Spanish|..."
 }
 ```
 

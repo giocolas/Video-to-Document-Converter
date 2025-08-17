@@ -70,4 +70,91 @@ describe('SRT Tokenizer', () => {
   it('should get the content of a tokenized SRT', () => {
     expect(getContent(tokenize(MOCK_SRT_2))).toEqual(CONTENT_SRT_2);
   });
+
+  it('should handle SRT with entries that have invalid time format', () => {
+    const srt = `1
+00:00:01,000 -> 00:00:02,000
+Valid entry
+
+2
+00:00:02,000 --> 00:00:03,000
+Another entry`;
+
+    const result = tokenize(srt);
+    expect(result).toHaveLength(1);
+    expect(result[0].text).toBe('Another entry');
+  });
+
+  it('should handle SRT with zero time entry that is not 00:00:00,000 --> 00:00:00,000', () => {
+    const srt = `1
+00:00:00,000 --> 00:00:00,000
+Zero time entry
+
+2
+00:00:01,000 --> 00:00:02,000
+Normal entry`;
+
+    const result = tokenize(srt);
+    expect(result).toHaveLength(2);
+    expect(result[0].text).toBe('Zero time entry');
+    expect(result[1].text).toBe('Normal entry');
+  });
+
+  it('should handle SRT with malformed ID (NaN)', () => {
+    const srt = `abc
+00:00:01,000 --> 00:00:02,000
+Invalid ID entry
+
+2
+00:00:02,000 --> 00:00:03,000
+Valid entry`;
+
+    const result = tokenize(srt);
+    expect(result).toHaveLength(1);
+    expect(result[0].text).toBe('Valid entry');
+  });
+
+  it('should handle empty SRT content', () => {
+    expect(tokenize('')).toEqual([]);
+    expect(tokenize('   ')).toEqual([]);
+  });
+
+  it('should handle SRT with entries that have missing lines', () => {
+    const srt = `1
+00:00:01,000 --> 00:00:02,000
+
+2
+00:00:02,000 --> 00:00:03,000
+Valid entry`;
+
+    const result = tokenize(srt);
+    expect(result).toHaveLength(1);
+    expect(result[0].text).toBe('Valid entry');
+  });
+
+  it('should handle multiline text correctly', () => {
+    const srt = `1
+00:00:01,000 --> 00:00:02,000
+Line one
+Line two
+Line three`;
+
+    const result = tokenize(srt);
+    expect(result).toHaveLength(1);
+    expect(result[0].text).toBe('Line one\nLine two\nLine three');
+  });
+
+  it('should handle SRT with malformed time that results in [0,0] but is not 00:00:00,000 --> 00:00:00,000', () => {
+    const srt = `1
+malformed:time --> invalid:format
+Should be filtered out
+
+2
+00:00:01,000 --> 00:00:02,000
+Valid entry`;
+
+    const result = tokenize(srt);
+    expect(result).toHaveLength(1);
+    expect(result[0].text).toBe('Valid entry');
+  });
 });

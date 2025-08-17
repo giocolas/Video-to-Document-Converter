@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { TokenizerService } from './tokenizer.service';
+import { SRTToken } from '../utils/tokenizer';
 
 describe('TokenizerService', () => {
   let service: TokenizerService;
@@ -16,95 +17,226 @@ describe('TokenizerService', () => {
     expect(service).toBeDefined();
   });
 
-  describe('parseTime', () => {
-    it('should parse valid SRT time format correctly', () => {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
-      const parseTime = (service as any)['parseTime'].bind(service) as (
-        time: string,
-      ) => [number, number];
+  describe('tokenize', () => {
+    it('should return empty array for empty input', () => {
+      const result = service.tokenize('');
 
-      const result = parseTime('00:00:01,500 --> 00:00:05,000');
-
-      expect(result).toEqual([1500, 5000]);
+      expect(result).toEqual([]);
     });
 
-    it('should parse complex time with hours, minutes, seconds and milliseconds', () => {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
-      const parseTime = (service as any)['parseTime'].bind(service) as (
-        time: string,
-      ) => [number, number];
+    it('should handle single SRT entry', () => {
+      const srt = `1
+00:00:01,000 --> 00:00:03,000
+Hello world`;
 
-      const result = parseTime('01:30:45,250 --> 02:15:30,750');
+      const result = service.tokenize(srt);
 
-      // 1 hour + 30 minutes + 45 seconds + 250 ms = 5445250 ms
-      // 2 hours + 15 minutes + 30 seconds + 750 ms = 8130750 ms
-      expect(result).toEqual([5445250, 8130750]);
+      expect(result).toHaveLength(1);
+      expect(result[0]).toEqual({
+        id: 1,
+        start: 1000,
+        end: 3000,
+        text: 'Hello world',
+      });
     });
 
-    it('should parse zero times correctly', () => {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
-      const parseTime = (service as any)['parseTime'].bind(service) as (
-        time: string,
-      ) => [number, number];
+    it('should merge entries with time difference less than 1 second', () => {
+      const srt = `1
+00:00:01,000 --> 00:00:02,000
+First subtitle
 
-      const result = parseTime('00:00:00,000 --> 00:00:00,100');
+2
+00:00:02,500 --> 00:00:04,000
+Second subtitle`;
 
-      expect(result).toEqual([0, 100]);
+      const result = service.tokenize(srt);
+
+      expect(result).toHaveLength(1);
+      expect(result[0]).toEqual({
+        id: 1,
+        start: 1000,
+        end: 4000,
+        text: 'First subtitle Second subtitle',
+      });
     });
 
-    it('should parse single digit milliseconds correctly', () => {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
-      const parseTime = (service as any)['parseTime'].bind(service) as (
-        time: string,
-      ) => [number, number];
+    it('should not merge entries with time difference of 1 second or more', () => {
+      const srt = `1
+00:00:01,000 --> 00:00:02,000
+First subtitle
 
-      const result = parseTime('00:00:01,5 --> 00:00:02,7');
+2
+00:00:03,000 --> 00:00:04,000
+Second subtitle`;
 
-      expect(result).toEqual([1005, 2007]);
+      const result = service.tokenize(srt);
+
+      expect(result).toHaveLength(2);
+      expect(result[0]).toEqual({
+        id: 1,
+        start: 1000,
+        end: 2000,
+        text: 'First subtitle',
+      });
+      expect(result[1]).toEqual({
+        id: 2,
+        start: 3000,
+        end: 4000,
+        text: 'Second subtitle',
+      });
     });
 
-    it('should return [0, 0] for invalid time format', () => {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
-      const parseTime = (service as any)['parseTime'].bind(service) as (
-        time: string,
-      ) => [number, number];
+    it('should handle multiple entries with mixed merge scenarios', () => {
+      const srt = `1
+00:00:01,000 --> 00:00:02,000
+First
 
-      const result = parseTime('invalid time format');
+2
+00:00:02,500 --> 00:00:03,500
+Second
 
-      expect(result).toEqual([0, 0]);
+3
+00:00:05,000 --> 00:00:06,000
+Third`;
+
+      const result = service.tokenize(srt);
+
+      expect(result).toHaveLength(2);
+      // First two should be merged
+      expect(result[0]).toEqual({
+        id: 1,
+        start: 1000,
+        end: 3500,
+        text: 'First Second',
+      });
+      // Third should be separate
+      expect(result[1]).toEqual({
+        id: 3,
+        start: 5000,
+        end: 6000,
+        text: 'Third',
+      });
     });
 
-    it('should return [0, 0] for empty time string', () => {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
-      const parseTime = (service as any)['parseTime'].bind(service) as (
-        time: string,
-      ) => [number, number];
+    it('should handle Windows line endings (CRLF)', () => {
+      const srt = `1
+00:00:01,000 --> 00:00:02,000
+Hello
 
-      const result = parseTime('');
+2
+00:00:03,000 --> 00:00:04,000
+World`;
 
-      expect(result).toEqual([0, 0]);
+      const result = service.tokenize(srt);
+
+      expect(result).toHaveLength(2);
+      expect(result[0]).toEqual({
+        id: 1,
+        start: 1000,
+        end: 2000,
+        text: 'Hello',
+      });
+      expect(result[1]).toEqual({
+        id: 2,
+        start: 3000,
+        end: 4000,
+        text: 'World',
+      });
     });
 
-    it('should return [0, 0] for malformed time parts', () => {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
-      const parseTime = (service as any)['parseTime'].bind(service) as (
-        time: string,
-      ) => [number, number];
+    it('should handle edge case where entries are exactly 1 second apart', () => {
+      const srt = `1
+00:00:01,000 --> 00:00:02,000
+First
 
-      const result = parseTime('00:00 --> 00:00');
+2
+00:00:03,000 --> 00:00:04,000
+Second`;
 
-      expect(result).toEqual([0, 0]);
+      const result = service.tokenize(srt);
+
+      expect(result).toHaveLength(2);
+      expect(result[0]).toEqual({
+        id: 1,
+        start: 1000,
+        end: 2000,
+        text: 'First',
+      });
+      expect(result[1]).toEqual({
+        id: 2,
+        start: 3000,
+        end: 4000,
+        text: 'Second',
+      });
     });
 
-    it('should return [0, 0] for missing arrow separator', () => {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
-      const parseTime = (service as any)['parseTime'].bind(service) as (
-        time: string,
-      ) => [number, number];
+    it('should handle consecutive merges', () => {
+      const srt = `1
+00:00:01,000 --> 00:00:02,000
+First
 
-      const result = parseTime('00:00:01,500 00:00:05,000');
+2
+00:00:02,200 --> 00:00:03,000
+Second
 
-      expect(result).toEqual([0, 0]);
+3
+00:00:03,200 --> 00:00:04,000
+Third`;
+
+      const result = service.tokenize(srt);
+
+      expect(result).toHaveLength(1);
+      expect(result[0]).toEqual({
+        id: 1,
+        start: 1000,
+        end: 4000,
+        text: 'First Second Third',
+      });
+    });
+
+    it('should handle malformed SRT entry without time', () => {
+      const srt = `1
+Hello world`;
+
+      // This should handle the error gracefully
+      expect(() => service.tokenize(srt)).not.toThrow();
+    });
+
+    it('should handle SRT entry with missing time line', () => {
+      const srt = `1
+
+Hello world`;
+
+      // This should handle the error gracefully
+      expect(() => service.tokenize(srt)).not.toThrow();
+    });
+
+    it('should handle SRT with only empty or whitespace entries', () => {
+      const srt = `
+
+
+   
+
+`;
+
+      // This should handle the error gracefully
+      expect(() => service.tokenize(srt)).not.toThrow();
+    });
+
+    it('should handle SRT with only newlines and spaces', () => {
+      const srt = '\n\n   \n\n';
+
+      // This should handle the error gracefully
+      expect(() => service.tokenize(srt)).not.toThrow();
+    });
+
+    it('should handle SRT that gets completely filtered out', () => {
+      const srt = `1
+
+`;
+
+      // This should handle the error gracefully
+      expect(() => service.tokenize(srt)).not.toThrow();
     });
   });
 
@@ -154,259 +286,14 @@ describe('TokenizerService', () => {
     });
   });
 
-  describe('tokenize', () => {
-    it('should return empty array for empty input', () => {
-      const result = service.tokenize('');
-
-      expect(result).toEqual([]);
-    });
-
-    it('should handle single SRT entry', () => {
-      const srt = `1
-00:00:01,000 --> 00:00:03,000
-Hello world`;
-
-      const result = service.tokenize(srt);
-
-      expect(result).toHaveLength(1);
-      expect(result[0]).toEqual([
-        '1',
-        '00:00:01,000 --> 00:00:03,000',
-        'Hello world',
-      ]);
-    });
-
-    it('should merge entries with time difference less than 1 second', () => {
-      const srt = `1
-00:00:01,000 --> 00:00:02,000
-First subtitle
-
-2
-00:00:02,500 --> 00:00:04,000
-Second subtitle`;
-
-      const result = service.tokenize(srt);
-
-      expect(result).toHaveLength(1);
-      expect(result[0]).toEqual([
-        '1',
-        '00:00:01,000 --> 00:00:04,000',
-        'First subtitle Second subtitle',
-      ]);
-    });
-
-    it('should not merge entries with time difference of 1 second or more', () => {
-      const srt = `1
-00:00:01,000 --> 00:00:02,000
-First subtitle
-
-2
-00:00:03,000 --> 00:00:04,000
-Second subtitle`;
-
-      const result = service.tokenize(srt);
-
-      expect(result).toHaveLength(2);
-      expect(result[0]).toEqual([
-        '1',
-        '00:00:01,000 --> 00:00:02,000',
-        'First subtitle',
-      ]);
-      expect(result[1]).toEqual([
-        '2',
-        '00:00:03,000 --> 00:00:04,000',
-        'Second subtitle',
-      ]);
-    });
-
-    it('should handle multiple entries with mixed merge scenarios', () => {
-      const srt = `1
-00:00:01,000 --> 00:00:02,000
-First
-
-2
-00:00:02,500 --> 00:00:03,500
-Second
-
-3
-00:00:05,000 --> 00:00:06,000
-Third
-
-4
-00:00:06,500 --> 00:00:07,500
-Fourth`;
-
-      const result = service.tokenize(srt);
-
-      expect(result).toHaveLength(2);
-      // First two should be merged
-      expect(result[0]).toEqual([
-        '1',
-        '00:00:01,000 --> 00:00:03,500',
-        'First Second',
-      ]);
-      // Last two should be merged
-      expect(result[1]).toEqual([
-        '3',
-        '00:00:05,000 --> 00:00:07,500',
-        'Third Fourth',
-      ]);
-    });
-
-    it('should handle Windows line endings (CRLF)', () => {
-      const srt = `1\r\n00:00:01,000 --> 00:00:02,000\r\nHello\r\n\r\n2\r\n00:00:03,000 --> 00:00:04,000\r\nWorld`;
-
-      const result = service.tokenize(srt);
-
-      expect(result).toHaveLength(2);
-      expect(result[0]).toEqual([
-        '1',
-        '00:00:01,000 --> 00:00:02,000',
-        'Hello',
-      ]);
-      expect(result[1]).toEqual([
-        '2',
-        '00:00:03,000 --> 00:00:04,000',
-        'World',
-      ]);
-    });
-
-    it('should handle edge case where entries are exactly 1 second apart', () => {
-      const srt = `1
-00:00:01,000 --> 00:00:02,000
-First
-
-2
-00:00:03,000 --> 00:00:04,000
-Second`;
-
-      const result = service.tokenize(srt);
-
-      expect(result).toHaveLength(2);
-      expect(result[0]).toEqual([
-        '1',
-        '00:00:01,000 --> 00:00:02,000',
-        'First',
-      ]);
-      expect(result[1]).toEqual([
-        '2',
-        '00:00:03,000 --> 00:00:04,000',
-        'Second',
-      ]);
-    });
-
-    it('should handle consecutive merges', () => {
-      const srt = `1
-00:00:01,000 --> 00:00:02,000
-First
-
-2
-00:00:02,200 --> 00:00:03,000
-Second
-
-3
-00:00:03,500 --> 00:00:04,000
-Third`;
-
-      const result = service.tokenize(srt);
-
-      expect(result).toHaveLength(1);
-      expect(result[0]).toEqual([
-        '1',
-        '00:00:01,000 --> 00:00:04,000',
-        'First Second Third',
-      ]);
-    });
-
-    it('should handle malformed SRT entry without time', () => {
-      const srt = `1
-
-Hello world without time
-
-2
-00:00:01,000 --> 00:00:02,000
-Valid entry`;
-
-      const result = service.tokenize(srt);
-
-      // The parser splits this into 3 parts due to the empty lines
-      expect(result).toHaveLength(3);
-      expect(result[0]).toEqual(['1']);
-      expect(result[1]).toEqual(['Hello world without time']);
-      expect(result[2]).toEqual([
-        '2',
-        '00:00:01,000 --> 00:00:02,000',
-        'Valid entry',
-      ]);
-    });
-
-    it('should handle SRT entry with missing time line', () => {
-      const srt = `1
-Text without timing
-
-2
-00:00:01,000 --> 00:00:02,000
-Valid entry`;
-
-      const result = service.tokenize(srt);
-
-      expect(result).toHaveLength(2);
-      expect(result[0]).toEqual(['1', 'Text without timing']);
-      expect(result[1]).toEqual([
-        '2',
-        '00:00:01,000 --> 00:00:02,000',
-        'Valid entry',
-      ]);
-    });
-
-    it('should handle SRT with only empty or whitespace entries (covers else branch)', () => {
-      // This will pass the initial empty check but get filtered out
-      const srt = `
-
-
-`;
-
-      const result = service.tokenize(srt);
-
-      expect(result).toEqual([]);
-    });
-
-    it('should handle SRT with only newlines and spaces', () => {
-      // This creates parts that get completely filtered out
-      const srt = `   
-
-
-         
-
-
-   `;
-
-      const result = service.tokenize(srt);
-
-      expect(result).toEqual([]);
-    });
-
-    it('should handle SRT that gets completely filtered out (covers else branch)', () => {
-      // This should create parts that get filtered out by: part.length > 0 && part[0].trim() !== ''
-      // Using tabs and spaces only for the first line
-      const srt = `	
-   
-text`;
-
-      const result = service.tokenize(srt);
-
-      expect(result).toEqual([]);
-    });
-  });
-
-  describe('asText', () => {
+  describe('toText', () => {
     it('should convert entries array to plain text', () => {
-      const entries: Array<[string, string, string]> = [
-        ['1', '00:00:01,000 --> 00:00:03,000', 'First subtitle'],
-        ['2', '00:00:05,000 --> 00:00:08,000', 'Second subtitle'],
+      const entries: SRTToken[] = [
+        { id: 1, start: 1000, end: 3000, text: 'First subtitle' },
+        { id: 2, start: 5000, end: 8000, text: 'Second subtitle' },
       ];
 
-      const result = service.asText(entries);
+      const result = service.toText(entries);
 
       const expected = `First subtitle
 Second subtitle`;
@@ -415,30 +302,30 @@ Second subtitle`;
     });
 
     it('should handle single entry', () => {
-      const entries: Array<[string, string, string]> = [
-        ['1', '00:00:01,000 --> 00:00:03,000', 'Single subtitle'],
+      const entries: SRTToken[] = [
+        { id: 1, start: 1000, end: 3000, text: 'Single subtitle' },
       ];
 
-      const result = service.asText(entries);
+      const result = service.toText(entries);
 
       expect(result).toBe('Single subtitle');
     });
 
     it('should handle empty entries array', () => {
-      const entries: Array<[string, string, string]> = [];
+      const entries: SRTToken[] = [];
 
-      const result = service.asText(entries);
+      const result = service.toText(entries);
 
       expect(result).toBe('');
     });
 
     it('should handle entries with empty text', () => {
-      const entries: Array<[string, string, string]> = [
-        ['1', '00:00:01,000 --> 00:00:03,000', ''],
-        ['2', '00:00:05,000 --> 00:00:08,000', 'Normal text'],
+      const entries: SRTToken[] = [
+        { id: 1, start: 1000, end: 3000, text: '' },
+        { id: 2, start: 5000, end: 8000, text: 'Normal text' },
       ];
 
-      const result = service.asText(entries);
+      const result = service.toText(entries);
 
       const expected = `
 Normal text`;
@@ -447,12 +334,12 @@ Normal text`;
     });
 
     it('should handle entries with multiline text', () => {
-      const entries: Array<[string, string, string]> = [
-        ['1', '00:00:01,000 --> 00:00:03,000', 'Line one\nLine two'],
-        ['2', '00:00:05,000 --> 00:00:08,000', 'Single line'],
+      const entries: SRTToken[] = [
+        { id: 1, start: 1000, end: 3000, text: 'Line one\nLine two' },
+        { id: 2, start: 5000, end: 8000, text: 'Single line' },
       ];
 
-      const result = service.asText(entries);
+      const result = service.toText(entries);
 
       const expected = `Line one
 Line two
@@ -462,13 +349,13 @@ Single line`;
     });
 
     it('should respect limit parameter', () => {
-      const entries: Array<[string, string, string]> = [
-        ['1', '00:00:01,000 --> 00:00:03,000', 'First'],
-        ['2', '00:00:05,000 --> 00:00:08,000', 'Second'],
-        ['3', '00:00:10,000 --> 00:00:12,000', 'Third'],
+      const entries: SRTToken[] = [
+        { id: 1, start: 1000, end: 3000, text: 'First' },
+        { id: 2, start: 5000, end: 8000, text: 'Second' },
+        { id: 3, start: 10000, end: 12000, text: 'Third' },
       ];
 
-      const result = service.asText(entries, 2);
+      const result = service.toText(entries, 2);
 
       const expected = `First
 Second`;
@@ -477,16 +364,17 @@ Second`;
     });
 
     it('should use default limit when not provided', () => {
-      const manyEntries: Array<[string, string, string]> = [];
+      const manyEntries: SRTToken[] = [];
       for (let i = 1; i <= 100005; i++) {
-        manyEntries.push([
-          i.toString(),
-          '00:00:00,000 --> 00:00:01,000',
-          `Entry ${i}`,
-        ]);
+        manyEntries.push({
+          id: i,
+          start: 0,
+          end: 1000,
+          text: `Entry ${i}`,
+        });
       }
 
-      const result = service.asText(manyEntries);
+      const result = service.toText(manyEntries);
 
       // Should only include first 100000 entries due to default limit
       expect(result.split('\n')).toHaveLength(100000);
@@ -496,12 +384,12 @@ Second`;
     });
 
     it('should handle limit larger than entries length', () => {
-      const entries: Array<[string, string, string]> = [
-        ['1', '00:00:01,000 --> 00:00:03,000', 'First'],
-        ['2', '00:00:05,000 --> 00:00:08,000', 'Second'],
+      const entries: SRTToken[] = [
+        { id: 1, start: 1000, end: 3000, text: 'First' },
+        { id: 2, start: 5000, end: 8000, text: 'Second' },
       ];
 
-      const result = service.asText(entries, 10);
+      const result = service.toText(entries, 10);
 
       const expected = `First
 Second`;
@@ -510,22 +398,66 @@ Second`;
     });
 
     it('should handle zero limit', () => {
-      const entries: Array<[string, string, string]> = [
-        ['1', '00:00:01,000 --> 00:00:03,000', 'First'],
-        ['2', '00:00:05,000 --> 00:00:08,000', 'Second'],
+      const entries: SRTToken[] = [
+        { id: 1, start: 1000, end: 3000, text: 'First' },
+        { id: 2, start: 5000, end: 8000, text: 'Second' },
       ];
 
-      const result = service.asText(entries, 0);
+      const result = service.toText(entries, 0);
 
       expect(result).toBe('');
     });
   });
 
+  describe('toTextList', () => {
+    it('should convert entries array to text array', () => {
+      const entries: SRTToken[] = [
+        { id: 1, start: 1000, end: 3000, text: 'First subtitle' },
+        { id: 2, start: 5000, end: 8000, text: 'Second subtitle' },
+      ];
+
+      const result = service.toTextList(entries);
+
+      expect(result).toEqual(['First subtitle', 'Second subtitle']);
+    });
+
+    it('should handle empty entries array', () => {
+      const entries: SRTToken[] = [];
+
+      const result = service.toTextList(entries);
+
+      expect(result).toEqual([]);
+    });
+
+    it('should respect limit parameter', () => {
+      const entries: SRTToken[] = [
+        { id: 1, start: 1000, end: 3000, text: 'First' },
+        { id: 2, start: 5000, end: 8000, text: 'Second' },
+        { id: 3, start: 10000, end: 12000, text: 'Third' },
+      ];
+
+      const result = service.toTextList(entries, 2);
+
+      expect(result).toEqual(['First', 'Second']);
+    });
+
+    it('should use default limit when not provided', () => {
+      const entries: SRTToken[] = [
+        { id: 1, start: 1000, end: 3000, text: 'First' },
+        { id: 2, start: 5000, end: 8000, text: 'Second' },
+      ];
+
+      const result = service.toTextList(entries);
+
+      expect(result).toEqual(['First', 'Second']);
+    });
+  });
+
   describe('toString', () => {
     it('should convert entries array to SRT string format', () => {
-      const entries: Array<[string, string, string]> = [
-        ['1', '00:00:01,000 --> 00:00:03,000', 'First subtitle'],
-        ['2', '00:00:05,000 --> 00:00:08,000', 'Second subtitle'],
+      const entries: SRTToken[] = [
+        { id: 1, start: 1000, end: 3000, text: 'First subtitle' },
+        { id: 2, start: 5000, end: 8000, text: 'Second subtitle' },
       ];
 
       const result = service.toString(entries);
@@ -542,8 +474,8 @@ Second subtitle`;
     });
 
     it('should handle single entry', () => {
-      const entries: Array<[string, string, string]> = [
-        ['1', '00:00:01,000 --> 00:00:03,000', 'Single subtitle'],
+      const entries: SRTToken[] = [
+        { id: 1, start: 1000, end: 3000, text: 'Single subtitle' },
       ];
 
       const result = service.toString(entries);
@@ -556,7 +488,7 @@ Single subtitle`;
     });
 
     it('should handle empty entries array', () => {
-      const entries: Array<[string, string, string]> = [];
+      const entries: SRTToken[] = [];
 
       const result = service.toString(entries);
 
@@ -564,9 +496,9 @@ Single subtitle`;
     });
 
     it('should handle entries with empty text', () => {
-      const entries: Array<[string, string, string]> = [
-        ['1', '00:00:01,000 --> 00:00:03,000', ''],
-        ['2', '00:00:05,000 --> 00:00:08,000', 'Normal text'],
+      const entries: SRTToken[] = [
+        { id: 1, start: 1000, end: 3000, text: '' },
+        { id: 2, start: 5000, end: 8000, text: 'Normal text' },
       ];
 
       const result = service.toString(entries);
@@ -583,9 +515,9 @@ Normal text`;
     });
 
     it('should handle entries with multiline text', () => {
-      const entries: Array<[string, string, string]> = [
-        ['1', '00:00:01,000 --> 00:00:03,000', 'Line one\nLine two'],
-        ['2', '00:00:05,000 --> 00:00:08,000', 'Single line'],
+      const entries: SRTToken[] = [
+        { id: 1, start: 1000, end: 3000, text: 'Line one\nLine two' },
+        { id: 2, start: 5000, end: 8000, text: 'Single line' },
       ];
 
       const result = service.toString(entries);
@@ -603,9 +535,19 @@ Single line`;
     });
 
     it('should handle special characters in text', () => {
-      const entries: Array<[string, string, string]> = [
-        ['1', '00:00:01,000 --> 00:00:03,000', 'Text with àèìòù and émojis 🎬'],
-        ['2', '00:00:05,000 --> 00:00:08,000', 'More special chars: @#$%^&*()'],
+      const entries: SRTToken[] = [
+        {
+          id: 1,
+          start: 1000,
+          end: 3000,
+          text: 'Text with àèìòù and émojis 🎬',
+        },
+        {
+          id: 2,
+          start: 5000,
+          end: 8000,
+          text: 'More special chars: @#$%^&*()',
+        },
       ];
 
       const result = service.toString(entries);

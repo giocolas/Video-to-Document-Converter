@@ -2,6 +2,13 @@ import { agnes } from 'ml-hclust';
 import * as cosineSimilarity from 'cosine-similarity';
 import { SRTToken } from './tokenizer';
 
+export interface SRTTopic {
+  title: string;
+  abstract: string;
+  starts_at: number;
+  tokens?: SRTToken[];
+}
+
 export interface SRTTokenWithEmbeddings extends SRTToken {
   embedding: number[];
 }
@@ -17,9 +24,9 @@ export const clusterByTime = (tokens: SRTToken[], time: number): SRTToken[] => {
       const endsWithPeriod = lastToken.text.trim().endsWith('.');
 
       // Start a new cluster if:
-      // 1. Time difference exceeds threshold OR
+      // 1. Time difference exceeds or equals threshold OR
       // 2. Previous token ends with a period
-      if (timeDiff > time || endsWithPeriod) {
+      if (timeDiff >= time || endsWithPeriod) {
         acc.push([token]);
       } else {
         lastCluster.push(token);
@@ -29,13 +36,13 @@ export const clusterByTime = (tokens: SRTToken[], time: number): SRTToken[] => {
   }, []);
 
   // Merge tokens in each cluster
-  return clusters.map((cluster, index) => {
+  return clusters.map((cluster) => {
     if (cluster.length === 1) {
-      return { ...cluster[0], id: index + 1 };
+      return cluster[0];
     }
 
     return {
-      id: index + 1,
+      id: cluster[0].id, // Use the ID of the first token in the cluster
       start: cluster[0].start,
       end: cluster[cluster.length - 1].end,
       text: cluster
@@ -110,4 +117,26 @@ export const clusterByMeaning = (
   sortedClusters.sort((a, b) => a[0].id - b[0].id);
 
   return sortedClusters;
+};
+
+export const clusterByTopic = (tokens: SRTToken[], topics: SRTTopic[]) => {
+  const sortedTopics = [...topics].sort((a, b) => a.starts_at - b.starts_at);
+  const sortedTokens = [...tokens].sort((a, b) => a.id - b.id);
+
+  return sortedTopics.map((topic, index) => {
+    const startId = topic.starts_at;
+    const endId =
+      index + 1 < sortedTopics.length
+        ? sortedTopics[index + 1].starts_at
+        : Infinity;
+
+    const topicTokens = sortedTokens.filter(
+      (token) => token.id >= startId && token.id < endId,
+    );
+
+    return {
+      ...topic,
+      tokens: topicTokens,
+    };
+  });
 };

@@ -10,7 +10,8 @@ describe('SrtController', () => {
   const mockTokenizerService = {
     tokenize: jest.fn(),
     toString: jest.fn(),
-    asText: jest.fn(),
+    toText: jest.fn(),
+    toTextList: jest.fn(),
   };
 
   const mockPromptsService = {
@@ -54,63 +55,9 @@ Hello world
 00:00:05,000 --> 00:00:10,000
 This is a test subtitle`;
 
-      const mockTokens = [
-        ['1', '00:00:00,000 --> 00:00:05,000', 'Hello world'],
-        ['2', '00:00:05,000 --> 00:00:10,000', 'This is a test subtitle'],
-      ];
+      const mockResult = { title: 'Introduction to Testing' };
 
-      const mockCompactedSrt = `1
-00:00:00,000 --> 00:00:05,000
-Hello world
-
-2
-00:00:05,000 --> 00:00:10,000
-This is a test subtitle`;
-
-      const mockLangResult = { lang: 'en', name: 'English' };
-      const mockDomainResult = { srt: mockCompactedSrt };
-      const mockHeadersResult = {
-        title: 'Introduction to Testing',
-        abstract: 'A brief tutorial about testing concepts.',
-      };
-      const mockContentResult = { text: 'Hello world This is a test subtitle' };
-      const mockLabelsResult = {
-        items: [{ value: 'tutorial', reason: 'Educational content' }],
-      };
-      const mockTopicsResult = {
-        items: [
-          {
-            start_at: '00:00:00',
-            end_at: '00:00:05',
-            title: 'Hello World',
-            abstract: 'Basic greeting introduction.',
-          },
-        ],
-      };
-      const mockQasResult = [{ items: ['What is this video about?'] }];
-
-      mockTokenizerService.tokenize.mockReturnValue(mockTokens);
-      mockTokenizerService.toString.mockReturnValue(mockCompactedSrt);
-      mockTokenizerService.asText.mockReturnValue(
-        'Hello world\nThis is a test subtitle',
-      );
-
-      // Mock the first asManyJson call (detect-lang and apply-vocabulary)
-      mockPromptsService.asManyJson.mockResolvedValueOnce([
-        mockLangResult,
-        mockDomainResult,
-      ]);
-      // Mock the second asManyJson call (headers and content)
-      mockPromptsService.asManyJson.mockResolvedValueOnce([
-        mockHeadersResult,
-        mockContentResult,
-      ]);
-      // Mock the third asManyJson call (labels, topics, and qas)
-      mockPromptsService.asManyJson.mockResolvedValueOnce([
-        mockLabelsResult,
-        mockTopicsResult,
-        mockQasResult,
-      ]);
+      mockPromptsService.asJson.mockResolvedValue(mockResult);
 
       const indexSrtDto: IndexSrtDto = {
         srt: mockSrtContent,
@@ -120,88 +67,19 @@ This is a test subtitle`;
 
       const result = await controller.index(indexSrtDto);
 
-      expect(mockTokenizerService.tokenize).toHaveBeenCalledWith(
-        mockSrtContent,
-      );
-      expect(mockTokenizerService.toString).toHaveBeenCalledWith(mockTokens);
-      expect(mockTokenizerService.asText).toHaveBeenCalledWith(mockTokens, 2);
-
-      expect(mockPromptsService.asManyJson).toHaveBeenCalledTimes(3);
-      expect(mockPromptsService.asManyJson).toHaveBeenNthCalledWith(
-        1,
-        ['@detect-lang', '@srt-index-apply-vocabulary'],
-        {
-          text: 'Hello world\nThis is a test subtitle',
-          srt: mockCompactedSrt,
-          vocabulary: 'Test vocabulary',
-        },
-      );
-      expect(mockPromptsService.asManyJson).toHaveBeenNthCalledWith(
-        2,
-        ['@srt-index-headers', '@srt-index-content'],
-        {
-          lang: mockLangResult,
-          srt: mockDomainResult.srt,
-        },
-      );
-      expect(mockPromptsService.asManyJson).toHaveBeenNthCalledWith(
-        3,
-        ['@srt-index-labels', '@srt-index-topics', '@generate-qa'],
-        {
-          lang: mockLangResult,
-          srt: mockDomainResult.srt,
-          labels: 'Test labels',
-          content: mockContentResult.text,
-        },
+      expect(mockPromptsService.asJson).toHaveBeenCalledWith(
+        '@srt-index-one-shot',
+        indexSrtDto,
       );
 
-      expect(result).toEqual({
-        lang: mockLangResult,
-        headers: mockHeadersResult,
-        content: mockContentResult.text,
-        labels: mockLabelsResult.items,
-        topics: mockTopicsResult.items,
-        qas: mockQasResult,
-        domainSrt: mockDomainResult,
-        compactedSrt: mockCompactedSrt,
-      });
+      expect(result).toEqual(mockResult);
     });
 
     it('should handle simple SRT content', async () => {
       const simpleSrtContent = '1\n00:00:00,000 --> 00:00:05,000\nHello world';
-      const mockTokens = [
-        ['1', '00:00:00,000 --> 00:00:05,000', 'Hello world'],
-      ];
-      const mockCompactedSrt = '1\n00:00:00,000 --> 00:00:05,000\nHello world';
+      const mockResult = { title: 'Simple Hello' };
 
-      const mockLangResult = { lang: 'en', name: 'English' };
-      const mockDomainResult = { srt: mockCompactedSrt };
-      const mockHeadersResult = {
-        title: 'Simple Hello',
-        abstract: 'A simple hello message.',
-      };
-      const mockContentResult = { text: 'Hello world' };
-      const mockLabelsResult = { items: [] };
-      const mockTopicsResult = { items: [] };
-      const mockQasResult = [{ items: [] }];
-
-      mockTokenizerService.tokenize.mockReturnValue(mockTokens);
-      mockTokenizerService.toString.mockReturnValue(mockCompactedSrt);
-      mockTokenizerService.asText.mockReturnValue('Hello world');
-
-      mockPromptsService.asManyJson.mockResolvedValueOnce([
-        mockLangResult,
-        mockDomainResult,
-      ]);
-      mockPromptsService.asManyJson.mockResolvedValueOnce([
-        mockHeadersResult,
-        mockContentResult,
-      ]);
-      mockPromptsService.asManyJson.mockResolvedValueOnce([
-        mockLabelsResult,
-        mockTopicsResult,
-        mockQasResult,
-      ]);
+      mockPromptsService.asJson.mockResolvedValue(mockResult);
 
       const indexSrtDto: IndexSrtDto = {
         srt: simpleSrtContent,
@@ -209,57 +87,18 @@ This is a test subtitle`;
 
       const result = await controller.index(indexSrtDto);
 
-      expect(mockTokenizerService.tokenize).toHaveBeenCalledWith(
-        simpleSrtContent,
+      expect(mockPromptsService.asJson).toHaveBeenCalledWith(
+        '@srt-index-one-shot',
+        indexSrtDto,
       );
-      expect(mockTokenizerService.toString).toHaveBeenCalledWith(mockTokens);
-      expect(mockTokenizerService.asText).toHaveBeenCalledWith(mockTokens, 2);
-      expect(mockPromptsService.asManyJson).toHaveBeenCalledTimes(3);
-      expect(result).toEqual({
-        lang: mockLangResult,
-        headers: mockHeadersResult,
-        content: mockContentResult.text,
-        labels: mockLabelsResult.items,
-        topics: mockTopicsResult.items,
-        qas: mockQasResult,
-        domainSrt: mockDomainResult,
-        compactedSrt: mockCompactedSrt,
-      });
+      expect(result).toEqual(mockResult);
     });
 
     it('should handle empty SRT content', async () => {
       const emptySrtContent = '';
-      const mockTokens: string[][] = [];
-      const mockCompactedSrt = '';
+      const mockResult = { title: 'Empty Content' };
 
-      const mockLangResult = { lang: 'unknown', name: 'Unknown' };
-      const mockDomainResult = { srt: '' };
-      const mockHeadersResult = {
-        title: 'Empty Content',
-        abstract: 'No content available.',
-      };
-      const mockContentResult = { text: '' };
-      const mockLabelsResult = { items: [] };
-      const mockTopicsResult = { items: [] };
-      const mockQasResult = [{ items: [] }];
-
-      mockTokenizerService.tokenize.mockReturnValue(mockTokens);
-      mockTokenizerService.toString.mockReturnValue(mockCompactedSrt);
-      mockTokenizerService.asText.mockReturnValue('');
-
-      mockPromptsService.asManyJson.mockResolvedValueOnce([
-        mockLangResult,
-        mockDomainResult,
-      ]);
-      mockPromptsService.asManyJson.mockResolvedValueOnce([
-        mockHeadersResult,
-        mockContentResult,
-      ]);
-      mockPromptsService.asManyJson.mockResolvedValueOnce([
-        mockLabelsResult,
-        mockTopicsResult,
-        mockQasResult,
-      ]);
+      mockPromptsService.asJson.mockResolvedValue(mockResult);
 
       const indexSrtDto: IndexSrtDto = {
         srt: emptySrtContent,
@@ -267,22 +106,11 @@ This is a test subtitle`;
 
       const result = await controller.index(indexSrtDto);
 
-      expect(mockTokenizerService.tokenize).toHaveBeenCalledWith(
-        emptySrtContent,
+      expect(mockPromptsService.asJson).toHaveBeenCalledWith(
+        '@srt-index-one-shot',
+        indexSrtDto,
       );
-      expect(mockTokenizerService.toString).toHaveBeenCalledWith(mockTokens);
-      expect(mockTokenizerService.asText).toHaveBeenCalledWith(mockTokens, 2);
-      expect(mockPromptsService.asManyJson).toHaveBeenCalledTimes(3);
-      expect(result).toEqual({
-        lang: mockLangResult,
-        headers: mockHeadersResult,
-        content: mockContentResult.text,
-        labels: mockLabelsResult.items,
-        topics: mockTopicsResult.items,
-        qas: mockQasResult,
-        domainSrt: mockDomainResult,
-        compactedSrt: mockCompactedSrt,
-      });
+      expect(result).toEqual(mockResult);
     });
 
     it('should handle multi-line SRT content with special characters', async () => {
@@ -301,104 +129,9 @@ In this episode we will see:
 00:00:10,000 --> 00:00:15,000
 Let's start with an example: "Hello World"`;
 
-      const mockTokens = [
-        [
-          '1',
-          '00:00:00,000 --> 00:00:05,000',
-          '<i>Welcome to the programming course!</i>',
-        ],
-        [
-          '2',
-          '00:00:05,000 --> 00:00:10,000',
-          'In this episode we will see:\n- Variables\n- Functions\n- Classes',
-        ],
-        [
-          '3',
-          '00:00:10,000 --> 00:00:15,000',
-          'Let\'s start with an example: "Hello World"',
-        ],
-      ];
+      const mockResult = { title: 'Programming Course' };
 
-      const mockCompactedSrt = `1
-00:00:00,000 --> 00:00:05,000
-<i>Welcome to the programming course!</i>
-
-2
-00:00:05,000 --> 00:00:10,000
-In this episode we will see:
-- Variables
-- Functions
-- Classes
-
-3
-00:00:10,000 --> 00:00:15,000
-Let's start with an example: "Hello World"`;
-
-      const mockLangResult = { lang: 'en', name: 'English' };
-      const mockDomainResult = { srt: mockCompactedSrt };
-      const mockHeadersResult = {
-        title: 'Programming Course',
-        abstract: 'A complete programming course for beginners.',
-      };
-      const mockContentResult = {
-        text: '<i>Welcome to the programming course!</i> In this episode we will see: - Variables - Functions - Classes Let\'s start with an example: "Hello World"',
-      };
-      const mockLabelsResult = {
-        items: [
-          { value: 'tutorial', reason: 'Educational content' },
-          { value: 'programming', reason: 'Technical subject' },
-        ],
-      };
-      const mockTopicsResult = {
-        items: [
-          {
-            start_at: '00:00:00',
-            end_at: '00:00:05',
-            title: 'Introduction',
-            abstract: 'Welcome to the course.',
-          },
-          {
-            start_at: '00:00:05',
-            end_at: '00:00:10',
-            title: 'Course Topics',
-            abstract: 'Overview of the topics.',
-          },
-          {
-            start_at: '00:00:10',
-            end_at: '00:00:15',
-            title: 'First Example',
-            abstract: 'Hello World example.',
-          },
-        ],
-      };
-      const mockQasResult = [
-        {
-          items: [
-            'What is this course about?',
-            'What programming concepts will be covered?',
-          ],
-        },
-      ];
-
-      mockTokenizerService.tokenize.mockReturnValue(mockTokens);
-      mockTokenizerService.toString.mockReturnValue(mockCompactedSrt);
-      mockTokenizerService.asText.mockReturnValue(
-        '<i>Welcome to the programming course!</i>\nIn this episode we will see:\n- Variables\n- Functions\n- Classes',
-      );
-
-      mockPromptsService.asManyJson.mockResolvedValueOnce([
-        mockLangResult,
-        mockDomainResult,
-      ]);
-      mockPromptsService.asManyJson.mockResolvedValueOnce([
-        mockHeadersResult,
-        mockContentResult,
-      ]);
-      mockPromptsService.asManyJson.mockResolvedValueOnce([
-        mockLabelsResult,
-        mockTopicsResult,
-        mockQasResult,
-      ]);
+      mockPromptsService.asJson.mockResolvedValue(mockResult);
 
       const indexSrtDto: IndexSrtDto = {
         srt: complexSrtContent,
@@ -408,37 +141,17 @@ Let's start with an example: "Hello World"`;
 
       const result = await controller.index(indexSrtDto);
 
-      expect(mockTokenizerService.tokenize).toHaveBeenCalledWith(
-        complexSrtContent,
+      expect(mockPromptsService.asJson).toHaveBeenCalledWith(
+        '@srt-index-one-shot',
+        indexSrtDto,
       );
-      expect(mockTokenizerService.toString).toHaveBeenCalledWith(mockTokens);
-      expect(mockTokenizerService.asText).toHaveBeenCalledWith(mockTokens, 2);
-      expect(mockPromptsService.asManyJson).toHaveBeenCalledTimes(3);
-      expect(result).toEqual({
-        lang: mockLangResult,
-        headers: mockHeadersResult,
-        content: mockContentResult.text,
-        labels: mockLabelsResult.items,
-        topics: mockTopicsResult.items,
-        qas: mockQasResult,
-        domainSrt: mockDomainResult,
-        compactedSrt: mockCompactedSrt,
-      });
-      expect(result.domainSrt.srt).toContain('<i>');
-      expect(result.domainSrt.srt).toContain('Hello World');
-      expect(result.compactedSrt).toContain('<i>');
-      expect(result.compactedSrt).toContain('Hello World');
+      expect(result).toEqual(mockResult);
     });
 
     it('should handle errors from PromptsService', async () => {
       const mockSrtContent = 'Simple SRT content';
-      const mockTokens = [['1', '00:00:00,000 --> 00:00:05,000', 'Test']];
-      const mockCompactedSrt = 'Compacted SRT';
 
-      mockTokenizerService.tokenize.mockReturnValue(mockTokens);
-      mockTokenizerService.toString.mockReturnValue(mockCompactedSrt);
-      mockTokenizerService.asText.mockReturnValue('Test');
-      mockPromptsService.asManyJson.mockRejectedValue(
+      mockPromptsService.asJson.mockRejectedValue(
         new Error('AI service error'),
       );
 
@@ -449,18 +162,9 @@ Let's start with an example: "Hello World"`;
       await expect(controller.index(indexSrtDto)).rejects.toThrow(
         'AI service error',
       );
-      expect(mockTokenizerService.tokenize).toHaveBeenCalledWith(
-        mockSrtContent,
-      );
-      expect(mockTokenizerService.toString).toHaveBeenCalledWith(mockTokens);
-      expect(mockTokenizerService.asText).toHaveBeenCalledWith(mockTokens, 2);
-      expect(mockPromptsService.asManyJson).toHaveBeenCalledWith(
-        ['@detect-lang', '@srt-index-apply-vocabulary'],
-        {
-          text: 'Test',
-          srt: mockCompactedSrt,
-          vocabulary: 'No vocabulary provided!',
-        },
+      expect(mockPromptsService.asJson).toHaveBeenCalledWith(
+        '@srt-index-one-shot',
+        indexSrtDto,
       );
     });
   });

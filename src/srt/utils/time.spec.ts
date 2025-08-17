@@ -23,6 +23,37 @@ describe('SRT Time Utils', () => {
     it('converts SRT pit "01:00:00,000" to ms', () => {
       expect(date2ms('01:00:00,000')).toBe(3600000);
     });
+
+    it('should return 0 for empty string', () => {
+      expect(date2ms('')).toBe(0);
+    });
+
+    it('should return 0 for null input', () => {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+      expect(date2ms(null as any)).toBe(0);
+    });
+
+    it('should return 0 for undefined input', () => {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+      expect(date2ms(undefined as any)).toBe(0);
+    });
+
+    it('should return 0 for non-string input', () => {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+      expect(date2ms(123 as any)).toBe(0);
+    });
+
+    it('should return 0 for malformed time (wrong number of colons)', () => {
+      expect(date2ms('00:00')).toBe(0);
+    });
+
+    it('should return 0 for time without comma', () => {
+      expect(date2ms('00:00:00')).toBe(0);
+    });
+
+    it('should return 0 for time with wrong comma format', () => {
+      expect(date2ms('00:00:00,123,456')).toBe(0);
+    });
   });
 
   describe('ms2date', () => {
@@ -53,6 +84,39 @@ describe('SRT Time Utils', () => {
 
     it('converts SRT pit "00:00:09,407 --> 00:00:14,525" to ms tuple', () => {
       expect(pit2ms('00:00:09,407 --> 00:00:14,525')).toEqual([9407, 14525]);
+    });
+
+    it('should return [0, 0] for empty string', () => {
+      expect(pit2ms('')).toEqual([0, 0]);
+    });
+
+    it('should return [0, 0] for null input', () => {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+      expect(pit2ms(null as any)).toEqual([0, 0]);
+    });
+
+    it('should return [0, 0] for undefined input', () => {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+      expect(pit2ms(undefined as any)).toEqual([0, 0]);
+    });
+
+    it('should return [0, 0] for non-string input', () => {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+      expect(pit2ms(123 as any)).toEqual([0, 0]);
+    });
+
+    it('should return [0, 0] for malformed pit (missing arrow)', () => {
+      expect(pit2ms('00:00:00,010 00:00:00,020')).toEqual([0, 0]);
+    });
+
+    it('should return [0, 0] for pit with wrong separator', () => {
+      expect(pit2ms('00:00:00,010 -> 00:00:00,020')).toEqual([0, 0]);
+    });
+
+    it('should return [0, 0] for pit with multiple arrows', () => {
+      expect(pit2ms('00:00:00,010 --> 00:00:00,020 --> 00:00:00,030')).toEqual([
+        0, 0,
+      ]);
     });
   });
 

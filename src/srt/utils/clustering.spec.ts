@@ -3,6 +3,8 @@ import { tokenize, stringify, SRTToken } from './tokenizer';
 import {
   clusterByTime,
   clusterByMeaning,
+  clusterByTopic,
+  SRTTopic,
   SRTTokenWithEmbeddings,
 } from './clustering';
 import { embeddings } from './clustering.embeddings';
@@ -23,7 +25,7 @@ const CLUSTERED_SRT_1 = `1
 00:00:00,000 --> 00:00:00,500
 first part.
 
-2
+3
 00:00:01,501 --> 00:00:01,750
 second part.`;
 
@@ -217,6 +219,40 @@ describe('SRT Clustering', () => {
       for (let i = 1; i < clustered.length; i++) {
         expect(clustered[i][0].id).toBeGreaterThan(clustered[i - 1][0].id);
       }
+    });
+  });
+
+  describe('Cluster by topic', () => {
+    it('should cluster the SRT by topic', () => {
+      const tokens = tokenize(MOCK_SRT_1);
+      const topics: SRTTopic[] = [
+        {
+          title: 'topic1',
+          starts_at: 1,
+          abstract: 'abstract1',
+        },
+        {
+          title: 'topic2',
+          starts_at: 3,
+          abstract: 'abstract2',
+        },
+      ];
+
+      const clustered = clusterByTopic(tokens, topics);
+      expect(clustered).toEqual([
+        {
+          title: 'topic1',
+          starts_at: 1,
+          abstract: 'abstract1',
+          tokens: [tokens[0], tokens[1]],
+        },
+        {
+          title: 'topic2',
+          starts_at: 3,
+          abstract: 'abstract2',
+          tokens: [tokens[2]],
+        },
+      ]);
     });
   });
 });
