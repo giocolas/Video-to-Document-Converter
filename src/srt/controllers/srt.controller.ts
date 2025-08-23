@@ -1,8 +1,13 @@
 import { Body, Controller, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IndexSrtDto } from '../dto/index-srt.dto';
+import { IndexFileDto, IndexFileOutputDto } from '../dto/index-file.dto';
 import { TokenizerService } from '../services/tokenizer.service';
 import { PromptsService } from '../services/prompts.service';
+import { SRTService } from '../services/srt.service';
+import { OutService } from '../services/out.service';
+import { ms2pit } from '../utils/time';
+import { mergeIndexParts, IndexPart } from '../utils/merge-index-parts';
 
 @ApiTags('SRT')
 @Controller('srt')
@@ -10,6 +15,8 @@ export class SrtController {
   constructor(
     private readonly tokenizerService: TokenizerService,
     private readonly promptsService: PromptsService,
+    private readonly srtService: SRTService,
+    private readonly outService: OutService,
   ) {}
 
   @Post('index')
@@ -158,5 +165,73 @@ export class SrtController {
     //   compactedSrt,
     //   srt: body.srt,
     // };
+  }
+
+  @Post('file')
+  @ApiOperation({ summary: 'Index SRT content by file name' })
+  async indexFile(@Body() body: IndexFileDto): Promise<IndexFileOutputDto> {
+    const raw = await this.srtService.get(body.fileName);
+    const tokens = this.tokenizerService
+      .tokenize(raw)
+      .map((token, id) => ({ ...token, id: id + 1 }));
+    const srt = this.tokenizerService.toString(tokens);
+
+    const lang = await this.promptsService.asJson<{ id: string; name: string }>(
+      '@detect-lang',
+      {
+        text: this.tokenizerService.toText(tokens, 2),
+      },
+    );
+
+    // Extract index parts from the SRT content
+    const rawIndexParts = await this.promptsService.asJson<{
+      items: IndexPart[];
+    }>('@file-index-parts', { srt });
+    const mergedIndexParts = mergeIndexParts(tokens, rawIndexParts);
+
+    // Refine parts
+    // Can this go in parallel or is it overwhelming the LLM?
+    for (const part of mergedIndexParts) {
+      const refined = await this.promptsService.asJson<{
+        title: string;
+        content: string;
+        keywords: string[];
+      }>('@file-index-part-refine', {
+        part,
+        lang,
+        vocabulary: body.vocabulary,
+      });
+
+      // Apply back to the current part:
+      part.title = refined.title;
+      part.content = refined.content;
+      part.keywords = refined.keywords;
+    }
+
+    // Produce meeting title & abstract
+    const head = await this.promptsService.asJson<{
+      title: string;
+      subtitle: string;
+      abstract: string;
+      keywords: string[];
+    }>('@file-index-meeting-title', {
+      lang,
+      content: mergedIndexParts.map((part) => part.content).join('\n\n'),
+    });
+
+    // Build the final document structure
+    const out: IndexFileOutputDto = {
+      lang,
+      ...head,
+      contents: mergedIndexParts.map((part) => ({
+        time: ms2pit([part.start_at, part.end_at]),
+        title: part.title!,
+        content: part.content!,
+        keywords: part.keywords!,
+      })),
+    };
+
+    await this.outService.write(body.fileName, out);
+    return out;
   }
 }
