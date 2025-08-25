@@ -104,14 +104,14 @@ describe('OutService', () => {
 
       // Check JSON file write
       expect(mockFs.writeFile).toHaveBeenCalledWith(
-        `${expectedPath}/report.json`,
+        `${expectedPath}/output.json`,
         JSON.stringify(mockContent, null, 2),
         'utf-8',
       );
 
       // Check Markdown file write
       expect(mockFs.writeFile).toHaveBeenCalledWith(
-        `${expectedPath}/report.md`,
+        `${expectedPath}/output.md`,
         expect.stringContaining('# Test Video Title'),
         'utf-8',
       );
@@ -156,7 +156,7 @@ describe('OutService', () => {
       // Get the markdown file write call (should be the second call)
       const markdownCall = mockFs.writeFile.mock.calls[1];
       expect(markdownCall).toBeTruthy();
-      expect(markdownCall[0]).toContain('/report.md');
+      expect(markdownCall[0]).toContain('/output.md');
 
       const markdownContent = markdownCall[1] as string;
 
@@ -223,7 +223,7 @@ describe('OutService', () => {
       // Get the markdown file write call (should be the second call)
       const markdownCall = mockFs.writeFile.mock.calls[1];
       expect(markdownCall).toBeTruthy();
-      expect(markdownCall[0]).toContain('/report.md');
+      expect(markdownCall[0]).toContain('/output.md');
 
       const markdownContent = markdownCall[1] as string;
       expect(markdownContent).toContain(
@@ -252,7 +252,7 @@ describe('OutService', () => {
       // Get the markdown file write call (should be the second call)
       const markdownCall = mockFs.writeFile.mock.calls[1];
       expect(markdownCall).toBeTruthy();
-      expect(markdownCall[0]).toContain('/report.md');
+      expect(markdownCall[0]).toContain('/output.md');
 
       const markdownContent = markdownCall[1] as string;
       expect(markdownContent).toContain(
@@ -297,7 +297,7 @@ describe('OutService', () => {
       // Get the markdown file write call (should be the second call)
       const markdownCall = mockFs.writeFile.mock.calls[1];
       expect(markdownCall).toBeTruthy();
-      expect(markdownCall[0]).toContain('/report.md');
+      expect(markdownCall[0]).toContain('/output.md');
 
       const markdownContent = markdownCall[1] as string;
 
@@ -323,13 +323,87 @@ describe('OutService', () => {
       // Get the markdown file write call (should be the second call)
       const markdownCall = mockFs.writeFile.mock.calls[1];
       expect(markdownCall).toBeTruthy();
-      expect(markdownCall[0]).toContain('/report.md');
+      expect(markdownCall[0]).toContain('/output.md');
 
       const markdownContent = markdownCall[1] as string;
 
       expect(markdownContent).toContain('# Test Video Title');
       expect(markdownContent).toContain('## Table of Contents');
       expect(markdownContent).not.toContain('## Introduction to Testing');
+    });
+
+    it('should handle missing global keywords', async () => {
+      // Reset mock to have clean state
+      mockFs.writeFile.mockClear();
+
+      const contentWithoutKeywords: IndexFileOutputDto = {
+        ...mockContent,
+        keywords: undefined, // No global keywords
+      };
+
+      await service.write('output-folder', contentWithoutKeywords);
+
+      // Get the markdown file write call (should be the second call)
+      const markdownCall = mockFs.writeFile.mock.calls[1];
+      expect(markdownCall).toBeTruthy();
+      expect(markdownCall[0]).toContain('/output.md');
+
+      const markdownContent = markdownCall[1] as string;
+
+      expect(markdownContent).toContain('# Test Video Title');
+      expect(markdownContent).toContain('### A comprehensive guide to testing');
+      expect(markdownContent).toContain('This video covers the fundamentals');
+      // Should not contain the global keywords line
+      expect(markdownContent).not.toContain(
+        '**Keywords:** testing, software, quality',
+      );
+      // But should still contain chapter keywords
+      expect(markdownContent).toContain(
+        '<small>**Keywords:** introduction, basics</small>',
+      );
+    });
+
+    it('should handle missing chapter keywords', async () => {
+      // Reset mock to have clean state
+      mockFs.writeFile.mockClear();
+
+      const contentWithoutChapterKeywords: IndexFileOutputDto = {
+        ...mockContent,
+        contents: [
+          {
+            time: '00:00:05,000',
+            title: 'Introduction to Testing',
+            content: 'Testing is a crucial part of software development.',
+            keywords: undefined, // No chapter keywords
+          },
+          {
+            time: '00:05:30,500',
+            title: 'Unit Testing Fundamentals',
+            content: 'Unit tests verify individual components.',
+            // keywords property completely missing
+          },
+        ],
+      };
+
+      await service.write('output-folder', contentWithoutChapterKeywords);
+
+      // Get the markdown file write call (should be the second call)
+      const markdownCall = mockFs.writeFile.mock.calls[1];
+      expect(markdownCall).toBeTruthy();
+      expect(markdownCall[0]).toContain('/output.md');
+
+      const markdownContent = markdownCall[1] as string;
+
+      expect(markdownContent).toContain('# Test Video Title');
+      // Should contain global keywords
+      expect(markdownContent).toContain(
+        '**Keywords:** testing, software, quality',
+      );
+      // Should contain chapters but without chapter keywords
+      expect(markdownContent).toContain('## Introduction to Testing');
+      expect(markdownContent).toContain('## Unit Testing Fundamentals');
+      // Should not contain any chapter keywords
+      expect(markdownContent).not.toContain('<small>**Keywords:**');
     });
   });
 });

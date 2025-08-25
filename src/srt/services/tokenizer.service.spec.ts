@@ -584,4 +584,105 @@ Second subtitle`;
       expect(retokenized).toEqual(tokenized);
     });
   });
+
+  describe('splitToChunks', () => {
+    it('should split tokens into chunks based on duration', () => {
+      const tokens: SRTToken[] = [
+        { id: 1, start: 0, end: 30000, text: 'First segment' }, // 0-30s
+        { id: 2, start: 30000, end: 60000, text: 'Second segment' }, // 30s-1min
+        { id: 3, start: 60000, end: 120000, text: 'Third segment' }, // 1min-2min
+        { id: 4, start: 120000, end: 180000, text: 'Fourth segment' }, // 2min-3min
+        { id: 5, start: 180000, end: 240000, text: 'Fifth segment' }, // 3min-4min
+      ];
+
+      // Split into 2-minute chunks with 1 token overlap
+      const chunks = service.splitToChunks(tokens, 2, 1);
+
+      expect(chunks).toHaveLength(2);
+
+      // First chunk: 0-2min (tokens 1-3, because token 3 ends at 2min)
+      expect(chunks[0]).toEqual([
+        { id: 1, start: 0, end: 30000, text: 'First segment' },
+        { id: 2, start: 30000, end: 60000, text: 'Second segment' },
+        { id: 3, start: 60000, end: 120000, text: 'Third segment' },
+      ]);
+
+      // Second chunk: with overlap from previous chunk (token 3) + new tokens (4-5)
+      expect(chunks[1]).toEqual([
+        { id: 3, start: 60000, end: 120000, text: 'Third segment' }, // overlap
+        { id: 4, start: 120000, end: 180000, text: 'Fourth segment' },
+        { id: 5, start: 180000, end: 240000, text: 'Fifth segment' },
+      ]);
+    });
+
+    it('should handle chunk length of 1 minute with no overlap', () => {
+      const tokens: SRTToken[] = [
+        { id: 1, start: 0, end: 30000, text: 'First' },
+        { id: 2, start: 30000, end: 60000, text: 'Second' },
+        { id: 3, start: 60000, end: 90000, text: 'Third' },
+      ];
+
+      const chunks = service.splitToChunks(tokens, 1, 0);
+
+      expect(chunks).toHaveLength(2);
+      expect(chunks[0]).toEqual([
+        { id: 1, start: 0, end: 30000, text: 'First' },
+        { id: 2, start: 30000, end: 60000, text: 'Second' },
+      ]);
+      expect(chunks[1]).toEqual([
+        { id: 3, start: 60000, end: 90000, text: 'Third' },
+      ]);
+    });
+
+    it('should handle single token that exceeds chunk length', () => {
+      const tokens: SRTToken[] = [
+        { id: 1, start: 0, end: 90000, text: 'Long single segment' }, // 1.5 minutes
+      ];
+
+      const chunks = service.splitToChunks(tokens, 1, 0); // 1-minute chunks
+
+      expect(chunks).toHaveLength(1);
+      expect(chunks[0]).toEqual([
+        { id: 1, start: 0, end: 90000, text: 'Long single segment' },
+      ]);
+    });
+
+    it('should handle empty tokens array', () => {
+      const tokens: SRTToken[] = [];
+
+      const chunks = service.splitToChunks(tokens, 5, 1);
+
+      expect(chunks).toEqual([]);
+    });
+
+    it('should handle tokens that fit entirely in one chunk', () => {
+      const tokens: SRTToken[] = [
+        { id: 1, start: 0, end: 30000, text: 'First segment' },
+        { id: 2, start: 30000, end: 60000, text: 'Second segment' },
+      ];
+
+      const chunks = service.splitToChunks(tokens, 5, 1); // 5-minute chunks
+
+      expect(chunks).toHaveLength(1);
+      expect(chunks[0]).toEqual(tokens);
+    });
+
+    it('should handle overlap larger than chunk size gracefully', () => {
+      const tokens: SRTToken[] = [
+        { id: 1, start: 0, end: 30000, text: 'First' },
+        { id: 2, start: 30000, end: 60000, text: 'Second' },
+        { id: 3, start: 60000, end: 90000, text: 'Third' },
+        { id: 4, start: 90000, end: 120000, text: 'Fourth' },
+      ];
+
+      // Overlap of 3 tokens, but chunks only contain 2 tokens each
+      const chunks = service.splitToChunks(tokens, 1, 3);
+
+      expect(chunks.length).toBeGreaterThan(0);
+      // Should still work even with large overlap
+      chunks.forEach((chunk) => {
+        expect(chunk.length).toBeGreaterThan(0);
+      });
+    });
+  });
 });

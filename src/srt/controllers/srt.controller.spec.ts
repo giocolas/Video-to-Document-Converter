@@ -17,6 +17,7 @@ describe('SrtController', () => {
     toString: jest.fn(),
     toText: jest.fn(),
     toTextList: jest.fn(),
+    splitToChunks: jest.fn(),
   };
 
   const mockPromptsService = {
@@ -434,6 +435,229 @@ This is a test subtitle`;
       expect(result.contents).toHaveLength(2);
       expect(result.contents[0].title).toBe(mockRefinedPart1.title);
       expect(result.contents[1].title).toBe(mockRefinedPart2.title);
+    });
+
+    it('should handle large SRT files with chunking (more than 150 tokens)', async () => {
+      const mockFileName = 'large-video.srt';
+
+      // Generate a long SRT content that would result in more than 150 tokens
+      let mockRawSrt = '';
+      const mockTokens: any[] = [];
+      for (let i = 1; i <= 160; i++) {
+        mockRawSrt += `${i}
+00:${String(Math.floor((i - 1) / 2)).padStart(2, '0')}:${String(((i - 1) % 2) * 30).padStart(2, '0')},000 --> 00:${String(Math.floor((i - 1) / 2)).padStart(2, '0')}:${String(((i - 1) % 2) * 30 + 30).padStart(2, '0')},000
+This is subtitle number ${i} containing some meaningful content for the video transcript
+
+`;
+        mockTokens.push({
+          id: i,
+          start: (i - 1) * 30000,
+          end: i * 30000,
+          text: `This is subtitle number ${i} containing some meaningful content for the video transcript`,
+        });
+      }
+
+      const mockLang = { id: 'en', name: 'English' };
+
+      // Mock chunks (splitToChunks would return 2 chunks for 160 tokens with 25-minute chunks)
+      const mockChunk1 = mockTokens.slice(0, 50);
+      const mockChunk2 = mockTokens.slice(40, 100); // with overlap
+      const mockChunk3 = mockTokens.slice(90, 160); // with overlap
+      const mockChunks = [mockChunk1, mockChunk2, mockChunk3];
+
+      // Mock individual chunk processing results
+      const mockChunkIndexParts1 = {
+        items: [
+          {
+            start_at: 0,
+            end_at: 1500000,
+            title: 'First section',
+            content: 'Content from first chunk',
+          },
+        ],
+      };
+      const mockChunkIndexParts2 = {
+        items: [
+          {
+            start_at: 1200000,
+            end_at: 3000000,
+            title: 'Second section',
+            content: 'Content from second chunk',
+          },
+        ],
+      };
+      const mockChunkIndexParts3 = {
+        items: [
+          {
+            start_at: 2700000,
+            end_at: 4800000,
+            title: 'Third section',
+            content: 'Content from third chunk',
+          },
+        ],
+      };
+
+      // Mock merged chunked results
+      const mockMergedChunkParts = {
+        items: [
+          {
+            start_at: 0,
+            end_at: 1500000,
+            title: 'Introduction',
+            content: 'Merged introduction content',
+          },
+          {
+            start_at: 1500000,
+            end_at: 3000000,
+            title: 'Main discussion',
+            content: 'Merged main content',
+          },
+          {
+            start_at: 3000000,
+            end_at: 4800000,
+            title: 'Conclusion',
+            content: 'Merged conclusion content',
+          },
+        ],
+      };
+
+      const mockRefinedPart1 = {
+        title: 'Introduction Section',
+        content: 'Refined introduction content',
+        keywords: ['introduction', 'start'],
+      };
+      const mockRefinedPart2 = {
+        title: 'Main Discussion',
+        content: 'Refined main discussion content',
+        keywords: ['discussion', 'main'],
+      };
+      const mockRefinedPart3 = {
+        title: 'Conclusion Section',
+        content: 'Refined conclusion content',
+        keywords: ['conclusion', 'end'],
+      };
+
+      const mockHead = {
+        title: 'Large Video Conference',
+        subtitle: 'Extended Meeting Session',
+        abstract:
+          'A comprehensive video conference with multiple sections and detailed discussions',
+        keywords: ['conference', 'meeting', 'extended'],
+      };
+
+      // Setup mocks
+      mockSRTService.get.mockResolvedValue(mockRawSrt);
+      mockTokenizerService.tokenize.mockReturnValue(mockTokens);
+      mockTokenizerService.toString
+        .mockReturnValueOnce(mockRawSrt) // initial call
+        .mockReturnValueOnce('chunk1-srt') // for chunk 1
+        .mockReturnValueOnce('chunk2-srt') // for chunk 2
+        .mockReturnValueOnce('chunk3-srt'); // for chunk 3
+
+      mockTokenizerService.toText.mockReturnValue('Large video content sample');
+
+      // Mock splitToChunks to return our mock chunks
+      mockTokenizerService.splitToChunks.mockReturnValue(mockChunks);
+
+      // Mock the prompts service calls in order
+      mockPromptsService.asJson
+        .mockResolvedValueOnce(mockLang) // @detect-lang
+        .mockResolvedValueOnce(mockChunkIndexParts1) // @file-index-parts-chunked for chunk 1
+        .mockResolvedValueOnce(mockChunkIndexParts2) // @file-index-parts-chunked for chunk 2
+        .mockResolvedValueOnce(mockChunkIndexParts3) // @file-index-parts-chunked for chunk 3
+        .mockResolvedValueOnce(mockMergedChunkParts) // @file-index-parts-chunked-merge
+        .mockResolvedValueOnce(mockRefinedPart1) // @file-index-part-refine for part 1
+        .mockResolvedValueOnce(mockRefinedPart2) // @file-index-part-refine for part 2
+        .mockResolvedValueOnce(mockRefinedPart3) // @file-index-part-refine for part 3
+        .mockResolvedValueOnce(mockHead); // @file-index-meeting-title
+
+      mockOutService.write.mockResolvedValue(undefined);
+
+      // Mock mergeIndexParts function result
+      const mockMergedParts = [
+        {
+          start_at: 0,
+          end_at: 1500000,
+          title: undefined,
+          content: undefined,
+          keywords: undefined,
+        },
+        {
+          start_at: 1500000,
+          end_at: 3000000,
+          title: undefined,
+          content: undefined,
+          keywords: undefined,
+        },
+        {
+          start_at: 3000000,
+          end_at: 4800000,
+          title: undefined,
+          content: undefined,
+          keywords: undefined,
+        },
+      ];
+
+      jest
+        .spyOn(mergeIndexPartsModule, 'mergeIndexParts')
+        .mockReturnValue(mockMergedParts);
+
+      jest.spyOn(timeModule, 'ms2pit').mockReturnValue('00:00:00 - 00:25:00');
+
+      const indexFileDto: IndexFileDto = {
+        fileName: mockFileName,
+        vocabulary: 'technical, conference, meeting',
+      };
+
+      const result = await controller.indexFile(indexFileDto);
+
+      // Verify that chunking path was taken
+      expect(mockTokenizerService.splitToChunks).toHaveBeenCalledWith(
+        mockTokens,
+        25,
+        10,
+      );
+      expect(mockTokenizerService.toString).toHaveBeenCalledTimes(4); // 1 initial + 3 chunks
+
+      // Verify correct number of prompt service calls for chunking scenario
+      // 1 (detect-lang) + 3 (chunk processing) + 1 (merge) + 3 (refinement) + 1 (meeting title) = 9
+      expect(mockPromptsService.asJson).toHaveBeenCalledTimes(9);
+
+      // Verify calls to chunked processing
+      expect(mockPromptsService.asJson).toHaveBeenCalledWith(
+        '@file-index-parts-chunked',
+        { srt: 'chunk1-srt' },
+      );
+      expect(mockPromptsService.asJson).toHaveBeenCalledWith(
+        '@file-index-parts-chunked',
+        { srt: 'chunk2-srt' },
+      );
+      expect(mockPromptsService.asJson).toHaveBeenCalledWith(
+        '@file-index-parts-chunked',
+        { srt: 'chunk3-srt' },
+      );
+
+      // Verify call to merge chunks
+      expect(mockPromptsService.asJson).toHaveBeenCalledWith(
+        '@file-index-parts-chunked-merge',
+        {
+          data: JSON.stringify([
+            mockChunkIndexParts1.items,
+            mockChunkIndexParts2.items,
+            mockChunkIndexParts3.items,
+          ]),
+        },
+      );
+
+      // Verify final result structure
+      expect(result.lang).toEqual(mockLang);
+      expect(result.title).toBe(mockHead.title);
+      expect(result.contents).toHaveLength(3);
+      expect(result.contents[0].title).toBe(mockRefinedPart1.title);
+      expect(result.contents[1].title).toBe(mockRefinedPart2.title);
+      expect(result.contents[2].title).toBe(mockRefinedPart3.title);
+
+      expect(mockOutService.write).toHaveBeenCalledWith(mockFileName, result);
     });
   });
 });

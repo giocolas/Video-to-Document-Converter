@@ -42,13 +42,13 @@ export class OutService {
 
       // Write the content to the file
       await fs.writeFile(
-        `${basePath}/report.json`,
+        `${basePath}/output.json`,
         JSON.stringify(content, null, 2),
         'utf-8',
       );
 
       await fs.writeFile(
-        `${basePath}/report.md`,
+        `${basePath}/output.md`,
         this.toMarkdown(content),
         'utf-8',
       );
@@ -78,7 +78,9 @@ export class OutService {
     // Abstract
     md += `${data.abstract}\n\n`;
 
-    md += `**Keywords:** ${data.keywords.join(', ')}\n\n`;
+    if (data.keywords) {
+      md += `**Keywords:** ${data.keywords.join(', ')}\n\n`;
+    }
 
     // Table of contents
     md += '---\n\n';
@@ -98,7 +100,9 @@ export class OutService {
 
       md += `## ${item.title}\n\n`;
       md += `[▶ Guarda a partire da ${videoTime}](${videoUrl})\n\n`;
-      md += `<small>**Keywords:** ${item.keywords.join(', ')}</small>\n\n`;
+      if (item.keywords) {
+        md += `<small>**Keywords:** ${item.keywords.join(', ')}</small>\n\n`;
+      }
       md += `${item.content}\n\n`;
       md += `---\n\n`;
     });

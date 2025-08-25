@@ -72,8 +72,10 @@ class ContentSectionDto {
   @ApiProperty({
     description: 'Specific keywords for this content section',
     example: ['Pod', 'Container', 'Kubernetes', 'Cluster'],
+    required: false,
   })
-  keywords: string[];
+  @IsOptional()
+  keywords?: string[];
 }
 
 export class IndexFileOutputDto {
@@ -117,8 +119,10 @@ export class IndexFileOutputDto {
       'Cloud Native',
       'Orchestration',
     ],
+    required: false,
   })
-  keywords: string[];
+  @IsOptional()
+  keywords?: string[];
 
   @ApiProperty({
     description:

@@ -9,6 +9,8 @@ Your task is to segment the transcript into a small number of **main topic block
 - Use `start_at` and `end_at` to indicate the **inclusive** ID range of each part.
 - The ranges **can overlap** — for example, one part might end at ID 13 and the next might start at 12 or 13.
 
+👉 **Q&A:** Do your best to identify if there is a Q&A section towards the end of the meeting
+
 Input Format:
 A list of SRT entries in this format:
 1
@@ -26,8 +28,8 @@ Output Format (JSON):
 ```json
 {
   "items": [
-    { "start_at": 1, "end_at": 5 },
-    { "start_at": 4, "end_at": 10 }
+    { "start_at": 1, "end_at": 5, "title": "short title of the part" },
+    { "start_at": 4, "end_at": 10, "title": "short title of the part" }
   ]
 }
 ```

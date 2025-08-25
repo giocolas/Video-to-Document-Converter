@@ -184,9 +184,39 @@ export class SrtController {
     );
 
     // Extract index parts from the SRT content
-    const rawIndexParts = await this.promptsService.asJson<{
+    let rawIndexParts: {
       items: IndexPart[];
-    }>('@file-index-parts', { srt });
+    } = { items: [] };
+
+    // Split the main file in chunks if it's too long
+    if (tokens.length > 150) {
+      const chunks = this.tokenizerService.splitToChunks(tokens, 25, 10);
+      const indexParts: IndexPart[][] = [];
+      for (const chunk of chunks) {
+        const chunkSrt = this.tokenizerService.toString(chunk);
+        const rawIndexParts = await this.promptsService.asJson<{
+          items: IndexPart[];
+        }>('@file-index-parts-chunked', { srt: chunkSrt });
+        indexParts.push(rawIndexParts.items);
+      }
+
+      // 3. merge the parts documents to a single document and avoid duplicates
+      rawIndexParts = await this.promptsService.asJson<{
+        items: IndexPart[];
+      }>('@file-index-parts-chunked-merge', {
+        data: JSON.stringify(indexParts),
+      });
+
+      // return { indexParts, rawIndexParts } as unknown as IndexFileOutputDto;
+
+      // Extract index parts from the SRT content
+      // One shot execution if file is small enough
+    } else {
+      rawIndexParts = await this.promptsService.asJson<{
+        items: IndexPart[];
+      }>('@file-index-parts-oneshot', { srt });
+    }
+
     const mergedIndexParts = mergeIndexParts(tokens, rawIndexParts);
 
     // Refine parts
