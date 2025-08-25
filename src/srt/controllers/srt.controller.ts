@@ -247,6 +247,7 @@ export class SrtController {
     }>('@file-index-meeting-title', {
       lang,
       content: mergedIndexParts.map((part) => part.content).join('\n\n'),
+      vocabulary: body.vocabulary,
     });
 
     // Build the final document structure

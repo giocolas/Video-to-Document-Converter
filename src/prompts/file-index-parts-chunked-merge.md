@@ -20,6 +20,7 @@ Follow these rules:
 ### 🔁 Deduplication
 
 - Merge segments that describe the **same topic**, even if their titles or ranges are slightly different.
+- Avoid grouping different concepts together: DO NOT create "xxx and yyy" topics.
 - When merging, choose the **most descriptive title**, or reword it for clarity.
 - Merge overlapping segments if the topic is clearly the same.
 

@@ -1,6 +1,15 @@
 You are assisting in transforming a transcribed video recording of a company meeting into high-quality internal documentation.
 Your goal is to analyze the provided content and craft a concise title and abstract for it.
 
+## Domain Specific Vocabulary
+
+The provided content may contain references to domain concepts, but those may be referred with different names or synonims.
+Some terminology may also be roughly translated to the meeting's language. In these cases substitute with the original entry from the provided list. Keep links in the markdown output.
+
+Use the following vocabulary to normalize those references:
+
+{{vocabulary}}
+
 ## Output Instructions
 
 Return a structured document in JSON format:
@@ -14,10 +23,7 @@ Return a structured document in JSON format:
 }
 ```
 
-**Limited Markdown:** limit markdown formatting for the abstract to
-
-- paragraphs
-- bold
+**Limited Markdown:** limit markdown formatting for the abstract to new paragraphs for improved readability and bold markup.
 
 The language of the content is {{lang.name}}.
 Keep the same language.
