@@ -16,6 +16,7 @@ import {
   MessagePart,
   MessagePartialType,
 } from '../dto/message.dto';
+import { ImageDto } from '../dto/image.dto';
 
 @Injectable()
 export class CompletionsService {
@@ -89,7 +90,7 @@ export class CompletionsService {
    * @param content The message content
    * @returns Message object with user role
    */
-  usrMsg(content: string): Message {
+  usrMsg(content: string | MessagePart[]): Message {
     return this.msg(MessageRole.USER, content);
   }
 
@@ -187,9 +188,10 @@ export class CompletionsService {
     options?: Omit<CompletionOptions, 'model' | 'messages'> & {
       system?: string;
       variables?: Record<string, any>;
+      images?: ImageDto[];
     },
   ): Promise<CompletionResult> {
-    const { system, variables = {}, ...rest } = options || {};
+    const { system, variables = {}, images, ...rest } = options || {};
 
     // Handle system message if it starts with @
     let systemContent = system;
@@ -206,7 +208,31 @@ export class CompletionsService {
     const messages: Message[] = systemContent
       ? [this.sysMsg(systemContent)]
       : [];
-    messages.push(this.usrMsg(promptContent));
+
+    // Handle images
+    if (images && images.length > 0) {
+      const parts: MessagePart[] = [];
+
+      for (const image of images) {
+        if (image.name) {
+          parts.push({
+            type: MessagePartialType.TEXT,
+            text: `Image: ${image.name}`,
+          });
+        }
+        parts.push({
+          type: MessagePartialType.IMAGE_URL,
+          image_url: { url: image.data },
+        });
+      }
+      parts.push({
+        type: MessagePartialType.TEXT,
+        text: promptContent,
+      });
+      messages.push(this.usrMsg(parts));
+    } else {
+      messages.push(this.usrMsg(promptContent));
+    }
 
     return this.template(messages, variables, rest);
   }

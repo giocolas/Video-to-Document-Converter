@@ -1,4 +1,5 @@
 import {
+  IsArray,
   IsString,
   IsNotEmpty,
   IsOptional,
@@ -6,8 +7,11 @@ import {
   IsObject,
   Min,
   Max,
+  ValidateNested,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { ImageDto } from './image.dto';
 
 export class PromptRequestDto {
   @ApiProperty({
@@ -102,6 +106,18 @@ export class PromptRequestDto {
   @Min(-2)
   @Max(2)
   presence_penalty?: number;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'An array of images to include with the prompt. If images are provided, the main "text" will be treated as the accompanying text for the images.',
+    type: [ImageDto],
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ImageDto)
+  images?: ImageDto[];
 }
 
 export class PromptResponseDto {

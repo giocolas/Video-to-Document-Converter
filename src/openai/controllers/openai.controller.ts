@@ -106,6 +106,12 @@ export class OpenAIController {
     if (request.images && request.images.length > 0) {
       const parts: MessagePart[] = [];
       for (const image of request.images) {
+        if (image.name) {
+          parts.push({
+            type: MessagePartialType.TEXT,
+            text: `Image: ${image.name}`,
+          });
+        }
         parts.push({
           type: MessagePartialType.IMAGE_URL,
           image_url: { url: image.data },
@@ -190,6 +196,22 @@ export class OpenAIController {
           max_tokens: 200,
         },
       },
+      'With images': {
+        summary: 'Image containing request',
+        description: 'Example for processing a request that contains an image',
+        value: {
+          text: 'What is in this {{text}}?',
+          variables: {
+            text: 'image',
+          },
+          images: [
+            {
+              data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAABQCAYAAABcbTqwAAAA1klEQVR4nO3Y2QrDIBAAQC39/1+2TwWxm8tIbZOZl6gIWciuR1ICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAriDPDoAupen7jhAo6bNYGOg5O4ALqBM0L4yVoB3194z3xEOnx+wA/lyd+FG/HYvmR0ncjkeFdyQeOimQMbZW+9w81+aPWPUVxiCOWGMs7QJ1e+2o9Y146KBAznkn+p47R1swR2wdndr3uYdwC/5STeYO8rvO7DgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADczwvoEykKIJm8ZQAAAABJRU5ErkJggg==',
+              name: 'example.png',
+            },
+          ],
+        },
+      },
     },
   })
   @ApiResponse({
@@ -272,6 +294,7 @@ export class OpenAIController {
   async prompt(@Body() request: PromptRequestDto): Promise<PromptResponseDto> {
     const completion = await this.completionsService.prompt(request.text, {
       variables: request.variables,
+      images: request.images,
     });
 
     return { completion: completion.choices[0].message.content || '' };

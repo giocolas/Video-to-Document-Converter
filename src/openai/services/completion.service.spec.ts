@@ -864,6 +864,182 @@ describe('CompletionsService', () => {
       // Restore the spy
       promptsServiceSpy.mockRestore();
     });
+
+    it('should handle prompt with images', async () => {
+      const mockImages = [
+        {
+          data: 'data:image/png;base64,test-image-data...',
+          name: 'test.png',
+        },
+      ];
+
+      mockOpenAIClient.chat.completions.create.mockResolvedValue(
+        mockCompletionResponse,
+      );
+
+      const result = await service.prompt('Analyze this image', {
+        images: mockImages,
+      });
+
+      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
+        model: mockConfig.OPENAI_COMPLETION_MODEL,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: MessagePartialType.TEXT,
+                text: 'Image: test.png',
+              },
+              {
+                type: MessagePartialType.IMAGE_URL,
+                image_url: { url: 'data:image/png;base64,test-image-data...' },
+              },
+              {
+                type: MessagePartialType.TEXT,
+                text: 'Analyze this image',
+              },
+            ],
+          },
+        ],
+      });
+      expect(result).toEqual(mockCompletionResponse);
+    });
+
+    it('should handle prompt with multiple images', async () => {
+      const mockImages = [
+        {
+          data: 'data:image/png;base64,first-image...',
+          name: 'first.png',
+        },
+        {
+          data: 'data:image/jpg;base64,second-image...',
+          name: 'second.jpg',
+        },
+      ];
+
+      mockOpenAIClient.chat.completions.create.mockResolvedValue(
+        mockCompletionResponse,
+      );
+
+      const result = await service.prompt('Compare these images', {
+        images: mockImages,
+      });
+
+      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
+        model: mockConfig.OPENAI_COMPLETION_MODEL,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: MessagePartialType.TEXT,
+                text: 'Image: first.png',
+              },
+              {
+                type: MessagePartialType.IMAGE_URL,
+                image_url: { url: 'data:image/png;base64,first-image...' },
+              },
+              {
+                type: MessagePartialType.TEXT,
+                text: 'Image: second.jpg',
+              },
+              {
+                type: MessagePartialType.IMAGE_URL,
+                image_url: { url: 'data:image/jpg;base64,second-image...' },
+              },
+              {
+                type: MessagePartialType.TEXT,
+                text: 'Compare these images',
+              },
+            ],
+          },
+        ],
+      });
+      expect(result).toEqual(mockCompletionResponse);
+    });
+
+    it('should handle prompt with images without names', async () => {
+      const mockImages = [
+        {
+          data: 'data:image/png;base64,test-image-data...',
+        },
+      ];
+
+      mockOpenAIClient.chat.completions.create.mockResolvedValue(
+        mockCompletionResponse,
+      );
+
+      const result = await service.prompt('What do you see?', {
+        images: mockImages,
+      });
+
+      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
+        model: mockConfig.OPENAI_COMPLETION_MODEL,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: MessagePartialType.IMAGE_URL,
+                image_url: { url: 'data:image/png;base64,test-image-data...' },
+              },
+              {
+                type: MessagePartialType.TEXT,
+                text: 'What do you see?',
+              },
+            ],
+          },
+        ],
+      });
+      expect(result).toEqual(mockCompletionResponse);
+    });
+
+    it('should handle prompt with system message and images', async () => {
+      const mockImages = [
+        {
+          data: 'data:image/png;base64,test-image-data...',
+          name: 'diagram.png',
+        },
+      ];
+
+      mockOpenAIClient.chat.completions.create.mockResolvedValue(
+        mockCompletionResponse,
+      );
+
+      const result = await service.prompt('Explain this diagram', {
+        system: 'You are an expert in technical diagrams',
+        images: mockImages,
+      });
+
+      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
+        model: mockConfig.OPENAI_COMPLETION_MODEL,
+        messages: [
+          {
+            role: 'system',
+            content: 'You are an expert in technical diagrams',
+          },
+          {
+            role: 'user',
+            content: [
+              {
+                type: MessagePartialType.TEXT,
+                text: 'Image: diagram.png',
+              },
+              {
+                type: MessagePartialType.IMAGE_URL,
+                image_url: { url: 'data:image/png;base64,test-image-data...' },
+              },
+              {
+                type: MessagePartialType.TEXT,
+                text: 'Explain this diagram',
+              },
+            ],
+          },
+        ],
+      });
+      expect(result).toEqual(mockCompletionResponse);
+    });
   });
 
   describe('exec', () => {

@@ -251,6 +251,10 @@ describe('OpenAIController', () => {
       const msgSpy = jest.spyOn(completionsService, 'msg');
       const expectedMessageContent: MessagePart[] = [
         {
+          type: MessagePartialType.TEXT,
+          text: 'Image: test-image.png',
+        },
+        {
           type: MessagePartialType.IMAGE_URL,
           image_url: {
             url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA...',
@@ -290,10 +294,18 @@ describe('OpenAIController', () => {
       const msgSpy = jest.spyOn(completionsService, 'msg');
       const expectedMessageContent: MessagePart[] = [
         {
+          type: MessagePartialType.TEXT,
+          text: 'Image: first.png',
+        },
+        {
           type: MessagePartialType.IMAGE_URL,
           image_url: {
             url: 'data:image/png;base64,first-image...',
           },
+        },
+        {
+          type: MessagePartialType.TEXT,
+          text: 'Image: second.jpg',
         },
         {
           type: MessagePartialType.IMAGE_URL,
@@ -302,6 +314,41 @@ describe('OpenAIController', () => {
           },
         },
         { type: MessagePartialType.TEXT, text: 'Compare these images' },
+      ];
+
+      expect(msgSpy).toHaveBeenCalledWith('user', expectedMessageContent);
+      expect(result).toEqual(expectedResponse);
+    });
+
+    it('should handle completion requests with images without names', async () => {
+      const request: CompletionRequestDto = {
+        text: 'What do you see?',
+        images: [
+          {
+            data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA...',
+            // No name property
+          },
+        ],
+      };
+      const expectedResponse: CompletionResponseDto = {
+        completion: 'This is a test completion response',
+      };
+
+      jest
+        .spyOn(completionsService, 'exec')
+        .mockResolvedValue(mockCompletionResponse);
+
+      const result = await controller.complete(request);
+
+      const msgSpy = jest.spyOn(completionsService, 'msg');
+      const expectedMessageContent: MessagePart[] = [
+        {
+          type: MessagePartialType.IMAGE_URL,
+          image_url: {
+            url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA...',
+          },
+        },
+        { type: MessagePartialType.TEXT, text: 'What do you see?' },
       ];
 
       expect(msgSpy).toHaveBeenCalledWith('user', expectedMessageContent);
@@ -360,8 +407,8 @@ describe('OpenAIController', () => {
 
       const result = await controller.prompt(request);
 
-      const execSpy = jest.spyOn(completionsService, 'prompt');
-      expect(execSpy).toHaveBeenCalledWith(request.text, {
+      const promptSpy = jest.spyOn(completionsService, 'prompt');
+      expect(promptSpy).toHaveBeenCalledWith(request.text, {
         variables: request.variables,
       });
       expect(result).toEqual(expectedResponse);
@@ -387,8 +434,8 @@ describe('OpenAIController', () => {
 
       const result = await controller.prompt(request);
 
-      const execSpy = jest.spyOn(completionsService, 'prompt');
-      expect(execSpy).toHaveBeenCalledWith(request.text, {
+      const promptSpy = jest.spyOn(completionsService, 'prompt');
+      expect(promptSpy).toHaveBeenCalledWith(request.text, {
         variables: request.variables,
       });
       expect(result).toEqual(expectedResponse);
@@ -422,8 +469,8 @@ describe('OpenAIController', () => {
 
       const result = await controller.prompt(request);
 
-      const execSpy = jest.spyOn(completionsService, 'prompt');
-      expect(execSpy).toHaveBeenCalledWith(request.text, {
+      const promptSpy = jest.spyOn(completionsService, 'prompt');
+      expect(promptSpy).toHaveBeenCalledWith(request.text, {
         variables: request.variables,
       });
       expect(result).toEqual(expectedResponse);
@@ -467,10 +514,106 @@ describe('OpenAIController', () => {
 
       const result = await controller.prompt(request);
 
-      const execSpy = jest.spyOn(completionsService, 'prompt');
-      expect(execSpy).toHaveBeenCalledWith(request.text, {
+      const promptSpy = jest.spyOn(completionsService, 'prompt');
+      expect(promptSpy).toHaveBeenCalledWith(request.text, {
         variables: request.variables,
       });
+      expect(result).toEqual(expectedResponse);
+    });
+
+    it('should handle prompt requests with single image including name', async () => {
+      const request: PromptRequestDto = {
+        text: 'Analyze this image for {{purpose}}',
+        variables: { purpose: 'security vulnerabilities' },
+        images: [
+          {
+            data: 'data:image/png;base64,test-image-data...',
+            name: 'screenshot.png',
+          },
+        ],
+      };
+      const expectedResponse: PromptResponseDto = {
+        completion: 'This is a test completion response',
+      };
+
+      jest
+        .spyOn(completionsService, 'prompt')
+        .mockResolvedValue(mockCompletionResponse);
+
+      const result = await controller.prompt(request);
+
+      const promptSpy = jest.spyOn(completionsService, 'prompt');
+      expect(promptSpy).toHaveBeenCalledWith(request.text, {
+        variables: request.variables,
+        images: request.images,
+      });
+      expect(result).toEqual(expectedResponse);
+    });
+
+    it('should handle completion requests with multiple images without names', async () => {
+      const request: PromptRequestDto = {
+        text: 'What do you see in this {{text}}?',
+        variables: { text: 'image' },
+        images: [
+          {
+            data: 'data:image/png;base64,first-image...',
+          },
+          {
+            data: 'data:image/png;base64,second-image...',
+          },
+        ],
+      };
+      const expectedResponse: PromptResponseDto = {
+        completion: 'This is a test completion response',
+      };
+
+      jest
+        .spyOn(completionsService, 'prompt')
+        .mockResolvedValue(mockCompletionResponse);
+
+      const result = await controller.prompt(request);
+
+      const promptSpy = jest.spyOn(completionsService, 'prompt');
+      expect(promptSpy).toHaveBeenCalledWith(request.text, {
+        variables: request.variables,
+        images: request.images,
+      });
+      expect(result).toEqual(expectedResponse);
+    });
+
+    it('should handle DTO validation with images array transformation', async () => {
+      const plainObject = {
+        text: 'Analyze this {{text}}?',
+        variables: { text: 'image' },
+        images: [
+          {
+            data: 'data:image/png;base64,test-image-data...',
+            name: 'test.png',
+          },
+        ],
+      };
+
+      const dto = plainToClass(PromptRequestDto, plainObject);
+
+      const errors = await validate(dto);
+      expect(errors.length).toBe(0);
+      expect(dto.images).toBeDefined();
+      expect(dto.images![0]).toBeInstanceOf(ImageDto);
+      expect(dto.images![0].data).toBe(
+        'data:image/png;base64,test-image-data...',
+      );
+      expect(dto.images![0].name).toBe('test.png');
+
+      const expectedResponse: PromptResponseDto = {
+        completion: 'This is a test completion response',
+      };
+
+      jest
+        .spyOn(completionsService, 'prompt')
+        .mockResolvedValue(mockCompletionResponse);
+
+      const result = await controller.prompt(dto);
+
       expect(result).toEqual(expectedResponse);
     });
   });
@@ -544,6 +687,32 @@ describe('OpenAIController', () => {
       expect(controller).toBeDefined();
       expect(completionsService).toBeDefined();
       expect(embeddingsService).toBeDefined();
+    });
+  });
+
+  describe('DTO Validation', () => {
+    it('should validate PromptResponseDto correctly', async () => {
+      const plainObject = {
+        completion: 'This is a test response',
+      };
+
+      const dto = plainToClass(PromptResponseDto, plainObject);
+      const errors = await validate(dto);
+
+      expect(errors.length).toBe(0);
+      expect(dto.completion).toBe('This is a test response');
+    });
+
+    it('should reject invalid PromptResponseDto', async () => {
+      const plainObject = {
+        completion: '', // Empty string should fail validation
+      };
+
+      const dto = plainToClass(PromptResponseDto, plainObject);
+      const errors = await validate(dto);
+
+      expect(errors.length).toBeGreaterThan(0);
+      expect(errors[0].property).toBe('completion');
     });
   });
 });
