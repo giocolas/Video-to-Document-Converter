@@ -11,9 +11,30 @@ export enum MessageRole {
   ASSISTANT = 'assistant',
 }
 
+export enum MessagePartialType {
+  TEXT = 'text',
+  IMAGE_URL = 'image_url',
+}
+
+export interface MessagePartText {
+  type: MessagePartialType.TEXT;
+  text: string;
+}
+
+export interface MessagePartImageURL {
+  type: MessagePartialType.IMAGE_URL;
+  image_url: {
+    url: string;
+    // OpenAI allows an optional "detail" field, but we'll keep it simple for now
+    detail?: 'auto' | 'low' | 'high';
+  };
+}
+
+export type MessagePart = MessagePartText | MessagePartImageURL;
+
 export interface Message {
   role: MessageRole | string;
-  content: string;
+  content: string | MessagePart[];
 }
 
 export class MessageDto {

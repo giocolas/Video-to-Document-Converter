@@ -1,7 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { ChatCompletion } from 'openai/resources/chat/completions';
-import { MessageRole } from '../dto/message.dto';
+import {
+  MessageRole,
+  MessagePart,
+  MessagePartialType,
+} from '../dto/message.dto';
 
 // Mock OpenAI client
 const mockOpenAIClient = {
@@ -337,6 +341,146 @@ describe('CompletionsService', () => {
       const variables = {};
       const expectedMessages = [
         { role: 'user', content: 'Simple message without variables' },
+      ];
+
+      mockOpenAIClient.chat.completions.create.mockResolvedValue(
+        mockCompletionResponse,
+      );
+
+      const result = await service.template(messages, variables);
+
+      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
+        model: mockConfig.OPENAI_COMPLETION_MODEL,
+        messages: expectedMessages,
+      });
+      expect(result).toEqual(mockCompletionResponse);
+    });
+
+    it('should handle messages with MessagePart[] content (text parts)', async () => {
+      const messages = [
+        {
+          role: 'user' as MessageRole,
+          content: [
+            {
+              type: MessagePartialType.TEXT,
+              text: 'Hello {{name}}! Today is {{day}}.',
+            },
+            {
+              type: MessagePartialType.TEXT,
+              text: 'The weather is {{weather}}.',
+            },
+          ] as MessagePart[],
+        },
+      ];
+      const variables = { name: 'Alice', day: 'Monday', weather: 'sunny' };
+      const expectedMessages = [
+        {
+          role: 'user',
+          content: [
+            {
+              type: MessagePartialType.TEXT,
+              text: 'Hello Alice! Today is Monday.',
+            },
+            {
+              type: MessagePartialType.TEXT,
+              text: 'The weather is sunny.',
+            },
+          ],
+        },
+      ];
+
+      mockOpenAIClient.chat.completions.create.mockResolvedValue(
+        mockCompletionResponse,
+      );
+
+      const result = await service.template(messages, variables);
+
+      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
+        model: mockConfig.OPENAI_COMPLETION_MODEL,
+        messages: expectedMessages,
+      });
+      expect(result).toEqual(mockCompletionResponse);
+    });
+
+    it('should handle messages with mixed MessagePart[] content (text and image)', async () => {
+      const messages = [
+        {
+          role: 'user' as MessageRole,
+          content: [
+            {
+              type: MessagePartialType.TEXT,
+              text: 'Analyze this image for {{analysis_type}}',
+            },
+            {
+              type: MessagePartialType.IMAGE_URL,
+              image_url: {
+                url: 'https://example.com/image.jpg',
+                detail: 'high' as const,
+              },
+            },
+          ] as MessagePart[],
+        },
+      ];
+      const variables = { analysis_type: 'objects' };
+      const expectedMessages = [
+        {
+          role: 'user',
+          content: [
+            {
+              type: MessagePartialType.TEXT,
+              text: 'Analyze this image for objects',
+            },
+            {
+              type: MessagePartialType.IMAGE_URL,
+              image_url: {
+                url: 'https://example.com/image.jpg',
+                detail: 'high',
+              },
+            },
+          ],
+        },
+      ];
+
+      mockOpenAIClient.chat.completions.create.mockResolvedValue(
+        mockCompletionResponse,
+      );
+
+      const result = await service.template(messages, variables);
+
+      expect(mockOpenAIClient.chat.completions.create).toHaveBeenCalledWith({
+        model: mockConfig.OPENAI_COMPLETION_MODEL,
+        messages: expectedMessages,
+      });
+      expect(result).toEqual(mockCompletionResponse);
+    });
+
+    it('should pass through image_url parts without template rendering', async () => {
+      const messages = [
+        {
+          role: 'user' as MessageRole,
+          content: [
+            {
+              type: MessagePartialType.IMAGE_URL,
+              image_url: {
+                url: 'https://example.com/{{should_not_be_rendered}}.jpg',
+              },
+            },
+          ] as MessagePart[],
+        },
+      ];
+      const variables = { should_not_be_rendered: 'rendered' };
+      const expectedMessages = [
+        {
+          role: 'user',
+          content: [
+            {
+              type: MessagePartialType.IMAGE_URL,
+              image_url: {
+                url: 'https://example.com/{{should_not_be_rendered}}.jpg',
+              },
+            },
+          ],
+        },
       ];
 
       mockOpenAIClient.chat.completions.create.mockResolvedValue(

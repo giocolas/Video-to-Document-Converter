@@ -11,9 +11,14 @@ import {
   EmbeddingsResponseDto,
 } from '../dto/embeddings.dto';
 import { PromptRequestDto, PromptResponseDto } from '../dto/prompt.dto';
-import { Message } from '../dto/message.dto';
+import {
+  Message,
+  MessagePart,
+  MessagePartialType,
+  MessageRole,
+} from '../dto/message.dto';
 
-@ApiTags('OpenAI endpoints')
+@ApiTags('OpenAI')
 @Controller('openai')
 export class OpenAIController {
   private readonly logger = new Logger(OpenAIController.name);
@@ -63,6 +68,19 @@ export class OpenAIController {
           frequency_penalty: 0.5,
         },
       },
+      'With images': {
+        summary: 'Image containing request',
+        description: 'Example for processing a request that contains an image',
+        value: {
+          text: 'What is in this image?',
+          images: [
+            {
+              data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAABQCAYAAABcbTqwAAAA1klEQVR4nO3Y2QrDIBAAQC39/1+2TwWxm8tIbZOZl6gIWciuR1ICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAriDPDoAupen7jhAo6bNYGOg5O4ALqBM0L4yVoB3194z3xEOnx+wA/lyd+FG/HYvmR0ncjkeFdyQeOimQMbZW+9w81+aPWPUVxiCOWGMs7QJ1e+2o9Y146KBAznkn+p47R1swR2wdndr3uYdwC/5STeYO8rvO7DgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADczwvoEykKIJm8ZQAAAABJRU5ErkJggg==',
+              name: 'example.png',
+            },
+          ],
+        },
+      },
     },
   })
   @ApiResponse({
@@ -83,7 +101,27 @@ export class OpenAIController {
   ): Promise<CompletionResponseDto> {
     this.logger.debug(`Completion request: ${JSON.stringify(request)}`);
 
-    const messages: Message[] = [this.completionsService.usrMsg(request.text)];
+    // Build the message array with images if provided:
+    let userMessageContent: string | MessagePart[];
+    if (request.images && request.images.length > 0) {
+      const parts: MessagePart[] = [];
+      for (const image of request.images) {
+        parts.push({
+          type: MessagePartialType.IMAGE_URL,
+          image_url: { url: image.data },
+        });
+      }
+      parts.push({ type: MessagePartialType.TEXT, text: request.text });
+      userMessageContent = parts;
+    } else {
+      userMessageContent = request.text;
+    }
+
+    const userMessage = this.completionsService.msg(
+      MessageRole.USER,
+      userMessageContent,
+    );
+    const messages: Message[] = [userMessage];
 
     const completion = await this.completionsService.exec(messages, {
       temperature: request.temperature,

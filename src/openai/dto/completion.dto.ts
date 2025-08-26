@@ -1,12 +1,16 @@
 import {
+  IsArray,
   IsString,
   IsNotEmpty,
   IsOptional,
   IsNumber,
   Min,
   Max,
+  ValidateNested,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { ImageDto } from './image.dto';
 
 export class CompletionRequestDto {
   @ApiProperty({
@@ -17,6 +21,17 @@ export class CompletionRequestDto {
   @IsString()
   @IsNotEmpty()
   text!: string;
+
+  @ApiProperty({
+    required: false,
+    description: 'An array of images to include in the request.',
+    type: [ImageDto],
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ImageDto)
+  images?: ImageDto[];
 
   @ApiProperty({
     description:

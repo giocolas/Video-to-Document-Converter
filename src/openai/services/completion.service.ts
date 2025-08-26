@@ -13,6 +13,8 @@ import {
   MessageRole,
   CompletionOptions,
   CompletionResult,
+  MessagePart,
+  MessagePartialType,
 } from '../dto/message.dto';
 
 @Injectable()
@@ -69,7 +71,7 @@ export class CompletionsService {
    * @param content The message content
    * @returns Message object
    */
-  msg(role: MessageRole, content: string): Message {
+  msg(role: MessageRole, content: string | MessagePart[]): Message {
     return { role, content };
   }
 
@@ -147,15 +149,31 @@ export class CompletionsService {
   ): Promise<CompletionResult> {
     // Render all message templates with the provided values
     const renderedMessages = messages.map((message) => {
-      const content = Mustache.render(message.content, values);
-
-      return {
-        role: message.role,
-        content,
-      };
+      if (typeof message.content === 'string') {
+        const content: string = Mustache.render(message.content, values);
+        return {
+          role: message.role,
+          content,
+        };
+      } else {
+        // Handle MessagePart[]
+        const content = message.content.map((part) => {
+          if (part.type === MessagePartialType.TEXT) {
+            return {
+              ...part,
+              text: Mustache.render(part.text, values),
+            };
+          }
+          return part; // Pass through image_url parts as is
+        });
+        return {
+          role: message.role,
+          content,
+        };
+      }
     });
 
-    return this.exec(renderedMessages, options);
+    return this.exec(renderedMessages as Message[], options);
   }
 
   /**

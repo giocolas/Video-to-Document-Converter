@@ -13,8 +13,12 @@ import {
   EmbeddingsResponseDto,
 } from '../dto/embeddings.dto';
 import { PromptRequestDto, PromptResponseDto } from '../dto/prompt.dto';
+import { ImageDto } from '../dto/image.dto';
+import { MessagePart, MessagePartialType } from '../dto/message.dto';
+import { validate } from 'class-validator';
+import { plainToClass } from 'class-transformer';
 
-describe('SRTController', () => {
+describe('OpenAIController', () => {
   let controller: OpenAIController;
   let completionsService: CompletionsService;
   let embeddingsService: EmbeddingsService;
@@ -69,6 +73,12 @@ describe('SRTController', () => {
           useValue: {
             exec: jest.fn(),
             prompt: jest.fn(),
+            msg: jest
+              .fn()
+              .mockImplementation((role: string, content: string | any[]) => ({
+                role,
+                content,
+              })),
             usrMsg: jest.fn().mockImplementation((content: string) => ({
               role: 'user' as const,
               content,
@@ -216,6 +226,121 @@ describe('SRTController', () => {
         .mockRejectedValue(new Error(errorMessage));
 
       await expect(controller.complete(request)).rejects.toThrow(errorMessage);
+    });
+
+    it('should handle completion requests with images', async () => {
+      const request: CompletionRequestDto = {
+        text: 'Describe this image',
+        images: [
+          {
+            data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA...',
+            name: 'test-image.png',
+          },
+        ],
+      };
+      const expectedResponse: CompletionResponseDto = {
+        completion: 'This is a test completion response',
+      };
+
+      jest
+        .spyOn(completionsService, 'exec')
+        .mockResolvedValue(mockCompletionResponse);
+
+      const result = await controller.complete(request);
+
+      const msgSpy = jest.spyOn(completionsService, 'msg');
+      const expectedMessageContent: MessagePart[] = [
+        {
+          type: MessagePartialType.IMAGE_URL,
+          image_url: {
+            url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA...',
+          },
+        },
+        { type: MessagePartialType.TEXT, text: 'Describe this image' },
+      ];
+
+      expect(msgSpy).toHaveBeenCalledWith('user', expectedMessageContent);
+      expect(result).toEqual(expectedResponse);
+    });
+
+    it('should handle completion requests with multiple images', async () => {
+      const request: CompletionRequestDto = {
+        text: 'Compare these images',
+        images: [
+          {
+            data: 'data:image/png;base64,first-image...',
+            name: 'first.png',
+          },
+          {
+            data: 'data:image/jpg;base64,second-image...',
+            name: 'second.jpg',
+          },
+        ],
+      };
+      const expectedResponse: CompletionResponseDto = {
+        completion: 'This is a test completion response',
+      };
+
+      jest
+        .spyOn(completionsService, 'exec')
+        .mockResolvedValue(mockCompletionResponse);
+
+      const result = await controller.complete(request);
+
+      const msgSpy = jest.spyOn(completionsService, 'msg');
+      const expectedMessageContent: MessagePart[] = [
+        {
+          type: MessagePartialType.IMAGE_URL,
+          image_url: {
+            url: 'data:image/png;base64,first-image...',
+          },
+        },
+        {
+          type: MessagePartialType.IMAGE_URL,
+          image_url: {
+            url: 'data:image/jpg;base64,second-image...',
+          },
+        },
+        { type: MessagePartialType.TEXT, text: 'Compare these images' },
+      ];
+
+      expect(msgSpy).toHaveBeenCalledWith('user', expectedMessageContent);
+      expect(result).toEqual(expectedResponse);
+    });
+
+    it('should handle DTO validation with images array transformation', async () => {
+      const plainObject = {
+        text: 'Analyze this image',
+        images: [
+          {
+            data: 'data:image/png;base64,test-image-data...',
+            name: 'test.png',
+          },
+        ],
+      };
+
+      const dto = plainToClass(CompletionRequestDto, plainObject);
+
+      const errors = await validate(dto);
+      expect(errors.length).toBe(0);
+      expect(dto.images).toBeDefined();
+      expect(dto.images![0]).toBeInstanceOf(ImageDto);
+      expect(dto.images![0].data).toBe(
+        'data:image/png;base64,test-image-data...',
+      );
+      expect(dto.images![0].name).toBe('test.png');
+
+      const expectedResponse: CompletionResponseDto = {
+        completion: 'This is a test completion response',
+      };
+
+      jest
+        .spyOn(completionsService, 'exec')
+        .mockResolvedValue(mockCompletionResponse);
+
+      const result = await controller.complete(dto);
+
+      expect(result).toEqual(expectedResponse);
     });
   });
 
