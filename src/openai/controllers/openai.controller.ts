@@ -143,71 +143,53 @@ export class OpenAIController {
   @ApiOperation({
     summary: 'Generate prompt-based text completion',
     description:
-      'Generate a text completion using OpenAI API based on a customizable prompt template with variables. ' +
-      'The template can contain variables in the format {{variable}} that will be replaced with values provided in the variables object. ' +
-      'This endpoint is ideal for generating structured and repeatable content.',
+      'Generate a text completion using OpenAI API based on a customizable prompt template with variables',
   })
   @ApiBody({
     type: PromptRequestDto,
     description:
-      'Request payload containing the prompt template to be completed',
+      'Request payload containing the prompt template to generate AI prompts',
     examples: {
-      'Article summary': {
-        summary: 'Generate a summary',
-        description: 'Example for generating a personalized summary of a topic',
+      'Analysis prompt': {
+        summary: 'Generate analytical prompt',
+        description: 'Example for generating prompts for data analysis tasks',
         value: {
-          text: 'Write a summary of {{topic}} in {{language}} with a {{style}} style of about {{length}} words',
+          text: 'Create a detailed prompt for analyzing {{data_type}} data to identify {{analysis_goal}}. The prompt should include specific instructions for methodology and expected output format.',
           variables: {
-            topic: 'artificial intelligence',
-            language: 'English',
-            style: 'professional',
-            length: '200',
+            data_type: 'customer behavior',
+            analysis_goal: 'purchasing patterns and trends',
           },
-          temperature: 0.7,
+          temperature: 0.3,
           max_tokens: 300,
         },
       },
-      'Professional email': {
-        summary: 'Create business email',
-        description: 'Example for generating a personalized professional email',
-        value: {
-          text: 'Write a professional email to {{recipient}} about {{subject}}. The tone should be {{tone}}.',
-          variables: {
-            recipient: 'the development team',
-            subject: 'the new software release',
-            tone: 'formal but friendly',
-          },
-          temperature: 0.5,
-          max_tokens: 250,
-        },
-      },
-      'Product description': {
-        summary: 'Marketing description',
+      'Creative prompt': {
+        summary: 'Generate creative writing prompt',
         description:
-          'Example for generating a product description for e-commerce',
+          'Example for generating prompts for creative content generation',
         value: {
-          text: 'Create an engaging description for {{product}} targeted at {{target}}. Highlight the benefits {{benefits}}.',
+          text: 'Generate a comprehensive prompt for creating {{content_type}} about {{topic}}. Include specific guidelines for tone, style, target audience, and key elements to cover.',
           variables: {
-            product: 'Android smartphone',
-            target: 'young professionals',
-            benefits: 'productivity, elegant design, long battery life',
+            content_type: 'a marketing campaign',
+            topic: 'sustainable technology solutions',
           },
-          temperature: 0.8,
-          max_tokens: 200,
+          temperature: 0.6,
+          max_tokens: 350,
         },
       },
-      'With images': {
-        summary: 'Image containing request',
-        description: 'Example for processing a request that contains an image',
+      'Image analysis prompt': {
+        summary: 'Generate prompt for image analysis',
+        description: 'Example for generating prompts that will analyze images',
         value: {
-          text: 'What is in this {{text}}?',
+          text: 'Create a detailed prompt for analyzing the {{image_name}} to extract {{analysis_focus}}. The prompt should specify what details to look for and how to structure the analysis output.',
           variables: {
-            text: 'image',
+            image_name: 'uploaded diagram',
+            analysis_focus: 'architectural components and their relationships',
           },
           images: [
             {
               data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAABQCAYAAABcbTqwAAAA1klEQVR4nO3Y2QrDIBAAQC39/1+2TwWxm8tIbZOZl6gIWciuR1ICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAriDPDoAupen7jhAo6bNYGOg5O4ALqBM0L4yVoB3194z3xEOnx+wA/lyd+FG/HYvmR0ncjkeFdyQeOimQMbZW+9w81+aPWPUVxiCOWGMs7QJ1e+2o9Y146KBAznkn+p47R1swR2wdndr3uYdwC/5STeYO8rvO7DgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADczwvoEykKIJm8ZQAAAABJRU5ErkJggg==',
-              name: 'example.png',
+              name: 'architecture-diagram.png',
             },
           ],
         },
@@ -218,78 +200,14 @@ export class OpenAIController {
     status: 201,
     description: 'Prompt completion generated successfully',
     type: PromptResponseDto,
-    content: {
-      'application/json': {
-        examples: {
-          'Generated summary': {
-            summary: 'Example of AI summary',
-            value: {
-              completion:
-                'Artificial intelligence represents one of the most significant innovations of our time. This technology promises to revolutionize numerous sectors, from industrial automation to personalized medicine. Modern AI is based on machine learning and deep learning algorithms that allow systems to learn autonomously from data.',
-            },
-          },
-          'Generated email': {
-            summary: 'Example of professional email',
-            value: {
-              completion:
-                'Subject: New Software Release\n\nDear development team,\n\nI hope this email finds you well. I am writing to update you on our new software release, which represents an important milestone for our project. Thank you for your commitment and dedication.\n\nBest regards',
-            },
-          },
-        },
-      },
-    },
   })
   @ApiResponse({
     status: 400,
     description: 'Bad request - invalid input data',
-    content: {
-      'application/json': {
-        examples: {
-          'Missing template': {
-            summary: 'Missing prompt template',
-            value: {
-              statusCode: 400,
-              message: ['text should not be empty'],
-              error: 'Bad Request',
-            },
-          },
-          'Missing variables': {
-            summary: 'Missing variables object',
-            value: {
-              statusCode: 400,
-              message: ['variables should not be empty'],
-              error: 'Bad Request',
-            },
-          },
-          'Invalid parameters': {
-            summary: 'Temperature parameter out of range',
-            value: {
-              statusCode: 400,
-              message: ['temperature must not be greater than 2'],
-              error: 'Bad Request',
-            },
-          },
-        },
-      },
-    },
   })
   @ApiResponse({
     status: 500,
     description: 'Internal server error',
-    content: {
-      'application/json': {
-        examples: {
-          'OpenAI error': {
-            summary: 'OpenAI API call error',
-            value: {
-              statusCode: 500,
-              message: 'Error during OpenAI API call',
-              error: 'Internal Server Error',
-            },
-          },
-        },
-      },
-    },
   })
   async prompt(@Body() request: PromptRequestDto): Promise<PromptResponseDto> {
     const completion = await this.completionsService.prompt(request.text, {
