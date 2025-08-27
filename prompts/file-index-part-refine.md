@@ -46,7 +46,11 @@ Return a structured document in JSON format:
 {
   "title": "title of the topic", // plain text
   "content": "compehensive, optimized, corrected and reviewed content for the topic in Markdown format", // markdown
-  "keywords": ["kw1", "kw2"]
+  "keywords": ["kw1", "kw2"],
+  "questions": [
+    // craft questions that can be answered by watching this part of the video
+    { "q": "the question", "a": "the answer" }
+  ]
 }
 ```
 

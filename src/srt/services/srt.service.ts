@@ -82,7 +82,8 @@ export class SRTService {
       items: IndexPart[];
     } = { items: [] };
 
-    // Split the main file in chunks if it's too long
+    // Split the main file in chunks if it's too long or
+    // one shot execution if file is small enough
     if (tokens.length > 150) {
       const chunks = this.tokenizerService.splitToChunks(tokens, 25, 10);
       const indexParts: IndexPart[][] = [];
@@ -94,17 +95,12 @@ export class SRTService {
         indexParts.push(rawIndexParts.items);
       }
 
-      // 3. merge the parts documents to a single document and avoid duplicates
+      // Merge the parts documents to a single document and avoid duplicates
       rawIndexParts = await this.promptsService.asJson<{
         items: IndexPart[];
       }>('@file-index-parts-chunked-merge', {
         data: JSON.stringify(indexParts),
       });
-
-      // return { indexParts, rawIndexParts } as unknown as IndexFileOutputDto;
-
-      // Extract index parts from the SRT content
-      // One shot execution if file is small enough
     } else {
       rawIndexParts = await this.promptsService.asJson<{
         items: IndexPart[];
@@ -120,6 +116,7 @@ export class SRTService {
         title: string;
         content: string;
         keywords: string[];
+        questions: { q: string; a: string }[];
       }>('@file-index-part-refine', {
         part,
         lang,
@@ -130,6 +127,7 @@ export class SRTService {
       part.title = refined.title;
       part.content = refined.content;
       part.keywords = refined.keywords;
+      part.questions = refined.questions;
     }
 
     // Produce meeting title & abstract
@@ -153,6 +151,7 @@ export class SRTService {
         title: part.title!,
         content: part.content!,
         keywords: part.keywords!,
+        questions: part.questions!,
       })),
     };
 

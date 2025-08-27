@@ -104,6 +104,12 @@ export class OutService {
         md += `<small>**Keywords:** ${item.keywords.join(', ')}</small>\n\n`;
       }
       md += `${item.content}\n\n`;
+      if (item.questions) {
+        md += `**Questions:**\n`;
+        item.questions.forEach((q) => {
+          md += `> ${q.q}\n> ${q.a}\n\n`;
+        });
+      }
       md += `---\n\n`;
     });
 

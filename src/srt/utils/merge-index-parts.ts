@@ -13,6 +13,7 @@ export type IndexPart = {
   title?: string;
   content?: string;
   keywords?: string[];
+  questions?: { q: string; a: string }[];
 };
 
 export type Input = {

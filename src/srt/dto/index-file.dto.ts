@@ -49,6 +49,20 @@ class LangDto {
   name: string;
 }
 
+class QuestionAnswersDto {
+  @ApiProperty({
+    description: 'The question being answered',
+    example: 'What is Kubernetes?',
+  })
+  q: string;
+
+  @ApiProperty({
+    description: 'The answer to the question',
+    example: 'Kubernetes is an open-source container orchestration platform.',
+  })
+  a: string;
+}
+
 class ContentSectionDto {
   @ApiProperty({
     description: 'Timestamp in SRT format (HH:MM:SS,mmm --> HH:MM:SS,mmm)',
@@ -76,6 +90,15 @@ class ContentSectionDto {
   })
   @IsOptional()
   keywords?: string[];
+
+  @ApiProperty({
+    description:
+      'Array of questions and answers related to this content section',
+    type: [QuestionAnswersDto],
+    required: false,
+  })
+  @IsOptional()
+  questions?: QuestionAnswersDto[];
 }
 
 export class IndexFileOutputDto {
@@ -135,6 +158,12 @@ export class IndexFileOutputDto {
         content:
           'In this section we explore what Kubernetes Pods are, their structure and how they are used to group related containers. A Pod represents the smallest deployable unit in Kubernetes...',
         keywords: ['Pod', 'Container', 'Kubernetes', 'Cluster'],
+        questions: [
+          {
+            q: 'What is a Kubernetes Pod?',
+            a: 'A Kubernetes Pod is the smallest deployable unit in Kubernetes, representing a single instance of a running process in a cluster.',
+          },
+        ],
       },
       {
         time: '00:05:15,500 --> 00:08:45,200',
@@ -142,6 +171,12 @@ export class IndexFileOutputDto {
         content:
           'Now we see how Services enable communication between Pods and access from outside the cluster. Services provide a stable endpoint...',
         keywords: ['Services', 'Networking', 'ClusterIP', 'NodePort'],
+        questions: [
+          {
+            q: 'What is a Kubernetes Service?',
+            a: 'A Kubernetes Service is an abstraction that defines a logical set of Pods and a policy by which to access them.',
+          },
+        ],
       },
     ],
   })
