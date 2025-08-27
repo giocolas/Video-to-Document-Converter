@@ -405,5 +405,65 @@ describe('OutService', () => {
       // Should not contain any chapter keywords
       expect(markdownContent).not.toContain('<small>**Keywords:**');
     });
+
+    it('should handle content with questions and answers', async () => {
+      // Reset mock to have clean state
+      mockFs.writeFile.mockClear();
+
+      const contentWithQuestions: IndexFileOutputDto = {
+        ...mockContent,
+        contents: [
+          {
+            time: '00:00:05,000',
+            title: 'Introduction to Testing',
+            content: 'Testing is a crucial part of software development.',
+            keywords: ['testing', 'basics'],
+            questions: [
+              {
+                q: 'What is software testing?',
+                a: 'Software testing is the process of evaluating software to ensure it meets requirements.',
+              },
+              {
+                q: 'Why is testing important?',
+                a: 'Testing helps identify bugs and ensures software quality and reliability.',
+              },
+            ],
+          },
+          {
+            time: '00:05:30,500',
+            title: 'Unit Testing Fundamentals',
+            content: 'Unit tests verify individual components.',
+            keywords: ['unit', 'components'],
+            // No questions for this section
+          },
+        ],
+      };
+
+      await service.write('output-folder', contentWithQuestions);
+
+      // Get the markdown file write call (should be the second call)
+      const markdownCall = mockFs.writeFile.mock.calls[1];
+      expect(markdownCall).toBeTruthy();
+      expect(markdownCall[0]).toContain('/output.md');
+
+      const markdownContent = markdownCall[1] as string;
+
+      // Check that questions section is included
+      expect(markdownContent).toContain('**Questions:**');
+      expect(markdownContent).toContain('> What is software testing?');
+      expect(markdownContent).toContain(
+        '> Software testing is the process of evaluating software to ensure it meets requirements.',
+      );
+      expect(markdownContent).toContain('> Why is testing important?');
+      expect(markdownContent).toContain(
+        '> Testing helps identify bugs and ensures software quality and reliability.',
+      );
+
+      // Verify structure for section without questions
+      expect(markdownContent).toContain('## Unit Testing Fundamentals');
+      // Make sure questions section appears only once (only for the first chapter)
+      const questionsMatches = markdownContent.match(/\*\*Questions:\*\*/g);
+      expect(questionsMatches).toHaveLength(1);
+    });
   });
 });
