@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SRTVariables } from '../srt.validation';
-import { IndexFileOutputDto } from '../dto/index-file.dto';
+import { SrtOutputDto } from '../dto/srt-output.dto';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 
@@ -23,7 +23,7 @@ const slugify = (text: string): string => {
 export class OutService {
   constructor(private readonly configService: ConfigService<SRTVariables>) {}
 
-  async write(filePath: string, content: IndexFileOutputDto) {
+  async write(filePath: string, content: SrtOutputDto) {
     const normalizedFilePath = this.normalizeFilePath(filePath);
     const basePath = path.join(
       this.configService.get<string>('SRT_BASE_PATH')!,
@@ -68,7 +68,7 @@ export class OutService {
     return filePath;
   }
 
-  private toMarkdown(data: IndexFileOutputDto): string {
+  private toMarkdown(data: SrtOutputDto): string {
     let md = '';
 
     // Title and subtitle

@@ -7,10 +7,12 @@ import { OutService } from './out.service';
 import { SRTVariables } from '../srt.validation';
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import { IndexSrtDto } from '../dto/index-srt.dto';
-import { IndexFileDto } from '../dto/index-file.dto';
+import { ProcessSrtDto } from '../dto/process-srt.dto';
+import { ProcessFileDto } from '../dto/process-file.dto';
 import * as mergeIndexPartsModule from '../utils/merge-index-parts';
 import * as timeModule from '../utils/time';
+import { SrtOutputDto } from '../dto/srt-output.dto';
+import { validate } from 'class-validator';
 
 // Mock the fs module
 jest.mock('fs/promises');
@@ -159,121 +161,47 @@ This is a test`;
     });
   });
 
-  describe('processIndex', () => {
-    beforeEach(() => {
-      jest.clearAllMocks();
-    });
+  describe('SrtOutputDto validation', () => {
+    it('should create and validate SrtOutputDto instance', async () => {
+      const srtOutputDto = new SrtOutputDto();
+      srtOutputDto.lang = { id: 'en', name: 'English' };
+      srtOutputDto.title = 'Test Title';
+      srtOutputDto.subtitle = 'Test Subtitle';
+      srtOutputDto.abstract = 'Test Abstract';
+      srtOutputDto.keywords = ['test', 'keyword'];
+      srtOutputDto.contents = [
+        {
+          time: '00:00:00,000 --> 00:00:05,000',
+          title: 'Test Section',
+          content: 'Test content',
+          keywords: ['section'],
+          questions: [
+            {
+              q: 'Test question?',
+              a: 'Test answer',
+            },
+          ],
+        },
+      ];
 
-    it('should handle simple SRT content', async () => {
-      const simpleSrtContent = '1\n00:00:00,000 --> 00:00:05,000\nHello world';
-      const mockResult = { title: 'Simple Hello' };
-
-      mockPromptsService.asJson.mockResolvedValue(mockResult);
-
-      const indexSrtDto: IndexSrtDto = {
-        srt: simpleSrtContent,
-      };
-
-      const result = await service.processIndex(indexSrtDto);
-
-      expect(mockPromptsService.asJson).toHaveBeenCalledWith(
-        '@srt-index-one-shot',
-        indexSrtDto,
-      );
-      expect(result).toEqual(mockResult);
-    });
-
-    it('should handle empty SRT content', async () => {
-      const emptySrtContent = '';
-      const mockResult = { title: 'Empty Content' };
-
-      mockPromptsService.asJson.mockResolvedValue(mockResult);
-
-      const indexSrtDto: IndexSrtDto = {
-        srt: emptySrtContent,
-      };
-
-      const result = await service.processIndex(indexSrtDto);
-
-      expect(mockPromptsService.asJson).toHaveBeenCalledWith(
-        '@srt-index-one-shot',
-        indexSrtDto,
-      );
-      expect(result).toEqual(mockResult);
-    });
-
-    it('should handle multi-line SRT content with special characters', async () => {
-      const complexSrtContent = `1
-00:00:00,000 --> 00:00:05,000
-<i>Welcome to the programming course!</i>
-
-2
-00:00:05,000 --> 00:00:10,000
-In this episode we will see:
-- Variables
-- Functions
-- Classes
-
-3
-00:00:10,000 --> 00:00:15,000
-Let's start with an example: "Hello World"`;
-
-      const mockResult = { title: 'Programming Course' };
-
-      mockPromptsService.asJson.mockResolvedValue(mockResult);
-
-      const indexSrtDto: IndexSrtDto = {
-        srt: complexSrtContent,
-        vocabulary: 'Programming vocabulary',
-        labels: 'Educational labels',
-      };
-
-      const result = await service.processIndex(indexSrtDto);
-
-      expect(mockPromptsService.asJson).toHaveBeenCalledWith(
-        '@srt-index-one-shot',
-        indexSrtDto,
-      );
-      expect(result).toEqual(mockResult);
-    });
-
-    it('should handle errors from PromptsService', async () => {
-      const mockSrtContent = 'Simple SRT content';
-
-      mockPromptsService.asJson.mockRejectedValue(
-        new Error('Prompt service error'),
-      );
-
-      const indexSrtDto: IndexSrtDto = {
-        srt: mockSrtContent,
-      };
-
-      await expect(service.processIndex(indexSrtDto)).rejects.toThrow(
-        'Prompt service error',
-      );
-      expect(mockPromptsService.asJson).toHaveBeenCalledWith(
-        '@srt-index-one-shot',
-        indexSrtDto,
-      );
+      const errors = await validate(srtOutputDto);
+      expect(errors.length).toBe(0);
+      expect(srtOutputDto.lang.id).toBe('en');
+      expect(srtOutputDto.title).toBe('Test Title');
+      expect(srtOutputDto.contents[0].questions?.[0]?.q).toBe('Test question?');
     });
   });
 
-  describe('processFile', () => {
+  describe('processSrt', () => {
     beforeEach(() => {
       jest.clearAllMocks();
     });
 
-    it('should process SRT file and return structured output', async () => {
-      const mockFileName = 'test-video.srt';
-      const mockRawSrt = `1
-00:00:00,000 --> 00:00:05,000
-Hello world
-
-2
-00:00:05,000 --> 00:00:10,000
-This is a test subtitle`;
+    it('should process SRT content and return structured output', async () => {
+      const mockRawSrt = `1\n00:00:00,000 --> 00:00:05,000\nHello world\n\n2\n00:00:05,000 --> 00:00:10,000\nThis is a test subtitle`;
 
       const mockLang = { id: 'en', name: 'English' };
+
       const mockIndexParts = {
         items: [
           {
@@ -290,6 +218,12 @@ This is a test subtitle`;
         title: 'Introduction Section',
         content: 'A refined introduction content',
         keywords: ['introduction', 'hello', 'test'],
+        questions: [
+          {
+            q: 'This is the question',
+            a: 'This is the answer',
+          },
+        ],
       };
 
       const mockHead = {
@@ -299,8 +233,24 @@ This is a test subtitle`;
         keywords: ['meeting', 'introduction'],
       };
 
+      const mockResult: SrtOutputDto = {
+        lang: mockLang,
+        title: mockHead.title,
+        subtitle: mockHead.subtitle,
+        abstract: mockHead.abstract,
+        keywords: mockHead.keywords,
+        contents: [
+          {
+            title: mockRefinedPart.title,
+            time: '00:00:00 - 00:00:10',
+            content: mockRefinedPart.content,
+            keywords: mockRefinedPart.keywords,
+            questions: mockRefinedPart.questions,
+          },
+        ],
+      };
+
       // Setup mocks
-      const getSpy = jest.spyOn(service, 'get').mockResolvedValue(mockRawSrt);
       mockTokenizerService.tokenize.mockReturnValue([
         { start: 0, end: 5000, text: 'Hello world' },
         { start: 5000, end: 10000, text: 'This is a test subtitle' },
@@ -316,8 +266,6 @@ This is a test subtitle`;
         .mockResolvedValueOnce(mockIndexParts) // @file-index-parts
         .mockResolvedValueOnce(mockRefinedPart) // @file-index-part-refine
         .mockResolvedValueOnce(mockHead); // @file-index-meeting-title
-
-      mockOutService.write.mockResolvedValue(undefined);
 
       // Mock mergeIndexParts function result
       const mockMergedParts = [
@@ -336,104 +284,62 @@ This is a test subtitle`;
         .mockReturnValue(mockMergedParts);
       jest.spyOn(timeModule, 'ms2pit').mockReturnValue('00:00:00 - 00:00:10');
 
-      const indexFileDto: IndexFileDto = {
-        fileName: mockFileName,
+      const processSrtDto: ProcessSrtDto = {
+        srt: mockRawSrt,
       };
 
-      const result = await service.processFile(indexFileDto);
+      const result = await service.processSrt(processSrtDto);
 
       // Verify service calls
-      expect(getSpy).toHaveBeenCalledWith(mockFileName);
       expect(mockTokenizerService.tokenize).toHaveBeenCalledWith(mockRawSrt);
       expect(mockPromptsService.asJson).toHaveBeenCalledTimes(4);
-      expect(mockOutService.write).toHaveBeenCalledWith(mockFileName, result);
 
-      expect(result.lang).toEqual(mockLang);
-      expect(result.title).toBe(mockHead.title);
-      expect(result.contents).toHaveLength(1);
+      expect(result).toEqual(mockResult);
     });
 
-    it('should handle errors from SRTService', async () => {
-      const mockFileName = 'nonexistent.srt';
-
-      const getSpy = jest
-        .spyOn(service, 'get')
-        .mockRejectedValue(new Error('File not found'));
-
-      const indexFileDto: IndexFileDto = {
-        fileName: mockFileName,
-      };
-
-      await expect(service.processFile(indexFileDto)).rejects.toThrow(
-        'File not found',
-      );
-      expect(getSpy).toHaveBeenCalledWith(mockFileName);
-    });
-
-    it('should handle errors from PromptsService during language detection', async () => {
-      const mockFileName = 'test.srt';
-      const mockRawSrt = 'Simple SRT content';
-
-      jest.spyOn(service, 'get').mockResolvedValue(mockRawSrt);
-      mockTokenizerService.tokenize.mockReturnValue([]);
-      mockTokenizerService.toString.mockReturnValue(mockRawSrt);
-      mockTokenizerService.toText.mockReturnValue('Simple content');
-
-      mockPromptsService.asJson.mockRejectedValue(
-        new Error('Language detection failed'),
-      );
-
-      const indexFileDto: IndexFileDto = {
-        fileName: mockFileName,
-      };
-
-      await expect(service.processFile(indexFileDto)).rejects.toThrow(
-        'Language detection failed',
-      );
-    });
-
-    it('should handle empty SRT file', async () => {
-      const mockFileName = 'empty.srt';
-      const mockRawSrt = '';
+    it('should handle empty SRT content', async () => {
+      const emptySrtContent = '';
       const mockTokens: any[] = [];
 
       const mockLang = { id: 'unknown', name: 'Unknown' };
       const mockIndexParts = { items: [] };
       const mockHead = {
-        title: 'Empty Meeting',
+        title: 'Empty Content',
         subtitle: '',
         abstract: 'No content available',
         keywords: [],
       };
 
-      jest.spyOn(service, 'get').mockResolvedValue(mockRawSrt);
       mockTokenizerService.tokenize.mockReturnValue(mockTokens);
-      mockTokenizerService.toString.mockReturnValue(mockRawSrt);
+      mockTokenizerService.toString.mockReturnValue(emptySrtContent);
       mockTokenizerService.toText.mockReturnValue('');
 
       mockPromptsService.asJson
         .mockResolvedValueOnce(mockLang) // @detect-lang
-        .mockResolvedValueOnce(mockIndexParts) // @file-index-parts
-        .mockResolvedValueOnce(mockHead); // @file-index-meeting-title
-
-      mockOutService.write.mockResolvedValue(undefined);
+        .mockResolvedValueOnce(mockIndexParts) // @parts-oneshot (since tokens.length <= 150)
+        .mockResolvedValueOnce(mockHead); // @meeting-title
 
       // Mock empty merged parts
       jest.spyOn(mergeIndexPartsModule, 'mergeIndexParts').mockReturnValue([]);
 
-      const indexFileDto: IndexFileDto = {
-        fileName: mockFileName,
+      const processSrtDto: ProcessSrtDto = {
+        srt: emptySrtContent,
       };
 
-      const result = await service.processFile(indexFileDto);
+      const result = await service.processSrt(processSrtDto);
 
-      expect(result.contents).toEqual([]);
-      expect(result.title).toBe(mockHead.title);
-      expect(mockOutService.write).toHaveBeenCalledWith(mockFileName, result);
+      expect(mockPromptsService.asJson).toHaveBeenCalledTimes(3); // lang detection + oneshot + meeting title (no refinement for empty parts)
+      expect(result).toEqual({
+        lang: mockLang,
+        title: mockHead.title,
+        subtitle: mockHead.subtitle,
+        abstract: mockHead.abstract,
+        keywords: mockHead.keywords,
+        contents: [],
+      });
     });
 
     it('should handle multiple parts refinement', async () => {
-      const mockFileName = 'multi-part.srt';
       const mockRawSrt = 'Multi-part SRT content';
 
       const mockLang = { id: 'en', name: 'English' };
@@ -493,11 +399,11 @@ This is a test subtitle`;
         .mockReturnValue(mockMergedParts);
       jest.spyOn(timeModule, 'ms2pit').mockReturnValue('00:00:00 - 00:00:05');
 
-      const indexFileDto: IndexFileDto = {
-        fileName: mockFileName,
+      const processSrtDto: ProcessSrtDto = {
+        srt: mockRawSrt,
       };
 
-      const result = await service.processFile(indexFileDto);
+      const result = await service.processSrt(processSrtDto);
 
       expect(mockPromptsService.asJson).toHaveBeenCalledTimes(5); // 1 + 1 + 2 + 1
       expect(result.contents).toHaveLength(2);
@@ -505,9 +411,7 @@ This is a test subtitle`;
       expect(result.contents[1].title).toBe(mockRefinedPart2.title);
     });
 
-    it('should handle large SRT files with chunking (more than 150 tokens)', async () => {
-      const mockFileName = 'large-video.srt';
-
+    it('should handle large SRT content with chunking (more than 150 tokens)', async () => {
       // Generate a long SRT content that would result in more than 150 tokens
       let mockRawSrt = '';
       const mockTokens: any[] = [];
@@ -614,7 +518,6 @@ This is subtitle number ${i} containing some meaningful content for the video tr
       };
 
       // Setup mocks
-      jest.spyOn(service, 'get').mockResolvedValue(mockRawSrt);
       mockTokenizerService.tokenize.mockReturnValue(mockTokens);
       mockTokenizerService.toString
         .mockReturnValueOnce(mockRawSrt) // initial call
@@ -672,12 +575,12 @@ This is subtitle number ${i} containing some meaningful content for the video tr
 
       jest.spyOn(timeModule, 'ms2pit').mockReturnValue('00:00:00 - 00:25:00');
 
-      const indexFileDto: IndexFileDto = {
-        fileName: mockFileName,
+      const processSrtDto: ProcessSrtDto = {
+        srt: mockRawSrt,
         vocabulary: 'technical, conference, meeting',
       };
 
-      const result = await service.processFile(indexFileDto);
+      const result = await service.processSrt(processSrtDto);
 
       // Verify that chunking path was taken
       expect(mockTokenizerService.splitToChunks).toHaveBeenCalledWith(
@@ -692,22 +595,19 @@ This is subtitle number ${i} containing some meaningful content for the video tr
       expect(mockPromptsService.asJson).toHaveBeenCalledTimes(9);
 
       // Verify calls to chunked processing
-      expect(mockPromptsService.asJson).toHaveBeenCalledWith(
-        '@file-index-parts-chunked',
-        { srt: 'chunk1-srt' },
-      );
-      expect(mockPromptsService.asJson).toHaveBeenCalledWith(
-        '@file-index-parts-chunked',
-        { srt: 'chunk2-srt' },
-      );
-      expect(mockPromptsService.asJson).toHaveBeenCalledWith(
-        '@file-index-parts-chunked',
-        { srt: 'chunk3-srt' },
-      );
+      expect(mockPromptsService.asJson).toHaveBeenCalledWith('@parts-chunked', {
+        srt: 'chunk1-srt',
+      });
+      expect(mockPromptsService.asJson).toHaveBeenCalledWith('@parts-chunked', {
+        srt: 'chunk2-srt',
+      });
+      expect(mockPromptsService.asJson).toHaveBeenCalledWith('@parts-chunked', {
+        srt: 'chunk3-srt',
+      });
 
       // Verify call to merge chunks
       expect(mockPromptsService.asJson).toHaveBeenCalledWith(
-        '@file-index-parts-chunked-merge',
+        '@parts-chunked-merge',
         {
           data: JSON.stringify([
             mockChunkIndexParts1.items,
@@ -724,8 +624,179 @@ This is subtitle number ${i} containing some meaningful content for the video tr
       expect(result.contents[0].title).toBe(mockRefinedPart1.title);
       expect(result.contents[1].title).toBe(mockRefinedPart2.title);
       expect(result.contents[2].title).toBe(mockRefinedPart3.title);
+    });
 
+    it('should handle errors during language detection', async () => {
+      const mockRawSrt = 'Simple SRT content';
+
+      mockTokenizerService.tokenize.mockReturnValue([]);
+      mockTokenizerService.toString.mockReturnValue(mockRawSrt);
+      mockTokenizerService.toText.mockReturnValue('Simple content');
+
+      mockPromptsService.asJson.mockRejectedValue(
+        new Error('Language detection failed'),
+      );
+
+      const processSrtDto: ProcessSrtDto = {
+        srt: mockRawSrt,
+      };
+
+      await expect(service.processSrt(processSrtDto)).rejects.toThrow(
+        'Language detection failed',
+      );
+    });
+  });
+
+  describe('processFile', () => {
+    beforeEach(() => {
+      jest.clearAllMocks();
+    });
+
+    it('should process SRT content and return structured output', async () => {
+      const mockFileName = 'test-video.srt';
+      const mockRawSrt = `1
+00:00:00,000 --> 00:00:05,000
+Hello world
+
+2
+00:00:05,000 --> 00:00:10,000
+This is a test subtitle`;
+
+      const mockLang = { id: 'en', name: 'English' };
+      const mockIndexParts = {
+        items: [
+          {
+            start_at: 0,
+            end_at: 10000,
+            title: 'Introduction',
+            content: 'Hello world This is a test subtitle',
+            keywords: ['hello', 'test'],
+          },
+        ],
+      };
+
+      const mockRefinedPart = {
+        title: 'Introduction Section',
+        content: 'A refined introduction content',
+        keywords: ['introduction', 'hello', 'test'],
+      };
+
+      const mockHead = {
+        title: 'Test Video Meeting',
+        subtitle: 'Introduction Session',
+        abstract: 'A test video about introductions',
+        keywords: ['meeting', 'introduction'],
+      };
+
+      // Setup mocks
+      const getSpy = jest.spyOn(service, 'get').mockResolvedValue(mockRawSrt);
+      mockTokenizerService.tokenize.mockReturnValue([
+        { start: 0, end: 5000, text: 'Hello world' },
+        { start: 5000, end: 10000, text: 'This is a test subtitle' },
+      ]);
+      mockTokenizerService.toString.mockReturnValue(mockRawSrt);
+      mockTokenizerService.toText.mockReturnValue(
+        'Hello world This is a test subtitle',
+      );
+
+      // Mock the prompts service calls
+      mockPromptsService.asJson
+        .mockResolvedValueOnce(mockLang) // @detect-lang
+        .mockResolvedValueOnce(mockIndexParts) // @file-index-parts
+        .mockResolvedValueOnce(mockRefinedPart) // @file-index-part-refine
+        .mockResolvedValueOnce(mockHead); // @file-index-meeting-title
+
+      mockOutService.write.mockResolvedValue(undefined);
+
+      // Mock mergeIndexParts function result
+      const mockMergedParts = [
+        {
+          start_at: 0,
+          end_at: 10000,
+          title: undefined,
+          content: undefined,
+          keywords: undefined,
+        },
+      ];
+
+      // Mock utility functions
+      jest
+        .spyOn(mergeIndexPartsModule, 'mergeIndexParts')
+        .mockReturnValue(mockMergedParts);
+      jest.spyOn(timeModule, 'ms2pit').mockReturnValue('00:00:00 - 00:00:10');
+
+      const processFileDto: ProcessFileDto = {
+        fileName: mockFileName,
+      };
+
+      const result = await service.processFile(processFileDto);
+
+      // Verify service calls
+      expect(getSpy).toHaveBeenCalledWith(mockFileName);
+      expect(mockTokenizerService.tokenize).toHaveBeenCalledWith(mockRawSrt);
+      expect(mockPromptsService.asJson).toHaveBeenCalledTimes(4);
       expect(mockOutService.write).toHaveBeenCalledWith(mockFileName, result);
+
+      expect(result.lang).toEqual(mockLang);
+      expect(result.title).toBe(mockHead.title);
+      expect(result.contents).toHaveLength(1);
+    });
+
+    it('should handle empty SRT file', async () => {
+      const mockFileName = 'empty.srt';
+      const mockRawSrt = '';
+      const mockTokens: any[] = [];
+
+      const mockLang = { id: 'unknown', name: 'Unknown' };
+      const mockIndexParts = { items: [] };
+      const mockHead = {
+        title: 'Empty Meeting',
+        subtitle: '',
+        abstract: 'No content available',
+        keywords: [],
+      };
+
+      jest.spyOn(service, 'get').mockResolvedValue(mockRawSrt);
+      mockTokenizerService.tokenize.mockReturnValue(mockTokens);
+      mockTokenizerService.toString.mockReturnValue(mockRawSrt);
+      mockTokenizerService.toText.mockReturnValue('');
+
+      mockPromptsService.asJson
+        .mockResolvedValueOnce(mockLang) // @detect-lang
+        .mockResolvedValueOnce(mockIndexParts) // @file-index-parts
+        .mockResolvedValueOnce(mockHead); // @file-index-meeting-title
+
+      mockOutService.write.mockResolvedValue(undefined);
+
+      // Mock empty merged parts
+      jest.spyOn(mergeIndexPartsModule, 'mergeIndexParts').mockReturnValue([]);
+
+      const ProcessFileDto: ProcessFileDto = {
+        fileName: mockFileName,
+      };
+
+      const result = await service.processFile(ProcessFileDto);
+
+      expect(result.contents).toEqual([]);
+      expect(result.title).toBe(mockHead.title);
+      expect(mockOutService.write).toHaveBeenCalledWith(mockFileName, result);
+    });
+
+    it('should handle errors for non existent file', async () => {
+      const mockFileName = 'nonexistent.srt';
+
+      const getSpy = jest
+        .spyOn(service, 'get')
+        .mockRejectedValue(new Error('File not found'));
+
+      const processFileDto: ProcessFileDto = {
+        fileName: mockFileName,
+      };
+
+      await expect(service.processFile(processFileDto)).rejects.toThrow(
+        'File not found',
+      );
+      expect(getSpy).toHaveBeenCalledWith(mockFileName);
     });
   });
 });

@@ -2,7 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { OutService } from './out.service';
 import { SRTVariables } from '../srt.validation';
-import { IndexFileOutputDto } from '../dto/index-file.dto';
+import { SrtOutputDto } from '../dto/srt-output.dto';
 import * as fs from 'fs/promises';
 import { Stats } from 'fs';
 import * as path from 'path';
@@ -41,7 +41,7 @@ describe('OutService', () => {
   });
 
   describe('write', () => {
-    const mockContent: IndexFileOutputDto = {
+    const mockContent: SrtOutputDto = {
       lang: {
         id: 'en',
         name: 'English',
@@ -206,7 +206,7 @@ describe('OutService', () => {
       // Reset mock to have clean state
       mockFs.writeFile.mockClear();
 
-      const contentWithDifferentTimes: IndexFileOutputDto = {
+      const contentWithDifferentTimes: SrtOutputDto = {
         ...mockContent,
         contents: [
           {
@@ -235,7 +235,7 @@ describe('OutService', () => {
       // Reset mock to have clean state
       mockFs.writeFile.mockClear();
 
-      const contentWithBadTime: IndexFileOutputDto = {
+      const contentWithBadTime: SrtOutputDto = {
         ...mockContent,
         contents: [
           {
@@ -274,7 +274,7 @@ describe('OutService', () => {
       // Reset mock to have clean state
       mockFs.writeFile.mockClear();
 
-      const contentWithSpecialChars: IndexFileOutputDto = {
+      const contentWithSpecialChars: SrtOutputDto = {
         ...mockContent,
         contents: [
           {
@@ -313,7 +313,7 @@ describe('OutService', () => {
       // Reset mock to have clean state
       mockFs.writeFile.mockClear();
 
-      const emptyContent: IndexFileOutputDto = {
+      const emptyContent: SrtOutputDto = {
         ...mockContent,
         contents: [],
       };
@@ -336,7 +336,7 @@ describe('OutService', () => {
       // Reset mock to have clean state
       mockFs.writeFile.mockClear();
 
-      const contentWithoutKeywords: IndexFileOutputDto = {
+      const contentWithoutKeywords: SrtOutputDto = {
         ...mockContent,
         keywords: undefined, // No global keywords
       };
@@ -367,7 +367,7 @@ describe('OutService', () => {
       // Reset mock to have clean state
       mockFs.writeFile.mockClear();
 
-      const contentWithoutChapterKeywords: IndexFileOutputDto = {
+      const contentWithoutChapterKeywords: SrtOutputDto = {
         ...mockContent,
         contents: [
           {
@@ -410,7 +410,7 @@ describe('OutService', () => {
       // Reset mock to have clean state
       mockFs.writeFile.mockClear();
 
-      const contentWithQuestions: IndexFileOutputDto = {
+      const contentWithQuestions: SrtOutputDto = {
         ...mockContent,
         contents: [
           {

@@ -1,9 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
-export class IndexSrtDto {
+export class ProcessSrtDto {
   @ApiProperty({
-    description: 'The SRT content to index',
+    description: 'The SRT content to process',
     example: `1
 00:00:00,000 --> 00:00:05,000
 Welcome to our video tutorial
@@ -31,26 +31,6 @@ a real-world example together`,
   @IsString()
   @IsNotEmpty()
   srt: string;
-
-  @ApiProperty({
-    description:
-      'Optional labels in Markdown format to help categorize and structure the content during SRT to documentation conversion',
-    required: false,
-    example: `## Content Categories
-- **Educational Content**: Technical tutorials and learning materials
-- **Development Focus**: Web development, TypeScript, and software architecture
-- **Target Audience**: Intermediate to advanced developers
-- **Content Type**: Step-by-step tutorial with practical examples
-
-## Content Structure
-- **Introduction**: Video overview and objectives
-- **Theory**: Conceptual explanations and best practices
-- **Practice**: Hands-on implementation and real-world examples
-- **Conclusion**: Summary and next steps`,
-  })
-  @IsString()
-  @IsOptional()
-  labels?: string;
 
   @ApiProperty({
     description:

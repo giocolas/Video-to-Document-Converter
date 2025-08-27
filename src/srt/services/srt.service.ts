@@ -7,8 +7,9 @@ import { TokenizerService } from '../services/tokenizer.service';
 import { PromptsService } from '../services/prompts.service';
 import { OutService } from '../services/out.service';
 import { mergeIndexParts, IndexPart } from '../utils/merge-index-parts';
-import { IndexSrtDto } from '../dto/index-srt.dto';
-import { IndexFileDto, IndexFileOutputDto } from '../dto/index-file.dto';
+import { ProcessSrtDto } from '../dto/process-srt.dto';
+import { ProcessFileDto } from '../dto/process-file.dto';
+import { SrtOutputDto } from '../dto/srt-output.dto';
 import { ms2pit } from '../utils/time';
 
 @Injectable()
@@ -54,21 +55,24 @@ export class SRTService {
     return filePath;
   };
 
-  processIndex = async (body: IndexSrtDto) => {
-    const out = await this.promptsService.asJson<{ title: string }>(
-      '@srt-index-one-shot',
-      body,
-    );
+  processFile = async (input: ProcessFileDto): Promise<SrtOutputDto> => {
+    const content = await this.get(input.fileName);
+    const result = await this.processSrt({
+      srt: content,
+      vocabulary: input.vocabulary,
+    });
 
-    return out;
+    await this.outService.write(input.fileName, result);
+    return result;
   };
 
-  processFile = async (input: IndexFileDto): Promise<IndexFileOutputDto> => {
-    const raw = await this.get(input.fileName);
+  processSrt = async (input: ProcessSrtDto): Promise<SrtOutputDto> => {
+    const { srt, vocabulary } = input;
+
     const tokens = this.tokenizerService
-      .tokenize(raw)
+      .tokenize(srt)
       .map((token, id) => ({ ...token, id: id + 1 }));
-    const srt = this.tokenizerService.toString(tokens);
+    const tokenizedSrt = this.tokenizerService.toString(tokens);
 
     const lang = await this.promptsService.asJson<{ id: string; name: string }>(
       '@detect-lang',
@@ -91,20 +95,20 @@ export class SRTService {
         const chunkSrt = this.tokenizerService.toString(chunk);
         const rawIndexParts = await this.promptsService.asJson<{
           items: IndexPart[];
-        }>('@file-index-parts-chunked', { srt: chunkSrt });
+        }>('@parts-chunked', { srt: chunkSrt });
         indexParts.push(rawIndexParts.items);
       }
 
       // Merge the parts documents to a single document and avoid duplicates
       rawIndexParts = await this.promptsService.asJson<{
         items: IndexPart[];
-      }>('@file-index-parts-chunked-merge', {
+      }>('@parts-chunked-merge', {
         data: JSON.stringify(indexParts),
       });
     } else {
       rawIndexParts = await this.promptsService.asJson<{
         items: IndexPart[];
-      }>('@file-index-parts-oneshot', { srt });
+      }>('@parts-oneshot', { srt: tokenizedSrt });
     }
 
     const mergedIndexParts = mergeIndexParts(tokens, rawIndexParts);
@@ -117,10 +121,10 @@ export class SRTService {
         content: string;
         keywords: string[];
         questions: { q: string; a: string }[];
-      }>('@file-index-part-refine', {
+      }>('@part-refine', {
         part,
         lang,
-        vocabulary: input.vocabulary,
+        vocabulary: vocabulary,
       });
 
       // Apply back to the current part:
@@ -136,14 +140,14 @@ export class SRTService {
       subtitle: string;
       abstract: string;
       keywords: string[];
-    }>('@file-index-meeting-title', {
+    }>('@meeting-title', {
       lang,
       content: mergedIndexParts.map((part) => part.content).join('\n\n'),
-      vocabulary: input.vocabulary,
+      vocabulary: vocabulary,
     });
 
     // Build the final document structure
-    const out: IndexFileOutputDto = {
+    const out: SrtOutputDto = {
       lang,
       ...head,
       contents: mergedIndexParts.map((part) => ({
@@ -154,8 +158,6 @@ export class SRTService {
         questions: part.questions!,
       })),
     };
-
-    await this.outService.write(input.fileName, out);
 
     return out;
   };
