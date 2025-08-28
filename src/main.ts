@@ -4,11 +4,29 @@ import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { EnvironmentVariables } from './main.env';
+import { Request, Response, NextFunction } from 'express';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const logger = new Logger('Bootstrap');
 
+  // Configure express to handle text/plain content-type
+  app.use('/srt/index', (req: Request, res: Response, next: NextFunction) => {
+    if (req.headers['content-type']?.includes('text/plain')) {
+      let data = '';
+      req.on('data', (chunk: Buffer) => {
+        data += chunk.toString();
+      });
+      req.on('end', () => {
+        req.body = data;
+        next();
+      });
+    } else {
+      next();
+    }
+  });
+
+  // Get configuration variables
   const configService =
     app.get<ConfigService<EnvironmentVariables>>(ConfigService);
   const port = configService.get<number>('PORT', 3000);

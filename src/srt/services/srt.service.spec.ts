@@ -161,6 +161,100 @@ This is a test`;
     });
   });
 
+  describe('ProcessSrtDto validation', () => {
+    it('should create and validate ProcessSrtDto instance', async () => {
+      const processSrtDto = new ProcessSrtDto();
+      processSrtDto.srt = `1
+00:00:00,000 --> 00:00:05,000
+Welcome to our video tutorial
+
+2
+00:00:06,500 --> 00:00:12,000
+Today we will learn about
+advanced web development techniques`;
+
+      processSrtDto.vocabulary = `## Technical Vocabulary
+
+### Web Development Terms
+- **TypeScript**: A strongly typed programming language that builds on JavaScript
+- **Clean Code Architecture**: Design principles focusing on readable, maintainable, and scalable code`;
+
+      const errors = await validate(processSrtDto);
+      expect(errors.length).toBe(0);
+      expect(processSrtDto.srt).toContain('Welcome to our video tutorial');
+      expect(processSrtDto.vocabulary).toContain('TypeScript');
+    });
+
+    it('should create ProcessSrtDto instance without vocabulary', async () => {
+      const processSrtDto = new ProcessSrtDto();
+      processSrtDto.srt = `1
+00:00:00,000 --> 00:00:05,000
+Simple test content`;
+
+      const errors = await validate(processSrtDto);
+      expect(errors.length).toBe(0);
+      expect(processSrtDto.srt).toBe(
+        '1\n00:00:00,000 --> 00:00:05,000\nSimple test content',
+      );
+      expect(processSrtDto.vocabulary).toBeUndefined();
+    });
+
+    it('should fail validation for ProcessSrtDto with empty srt', async () => {
+      const processSrtDto = new ProcessSrtDto();
+      processSrtDto.srt = '';
+
+      const errors = await validate(processSrtDto);
+      expect(errors.length).toBeGreaterThan(0);
+      expect(errors[0].constraints).toHaveProperty('isNotEmpty');
+    });
+  });
+
+  describe('ProcessFileDto validation', () => {
+    it('should create and validate ProcessFileDto instance', async () => {
+      const processFileDto = new ProcessFileDto();
+      processFileDto.fileName = 'test-video-file';
+      processFileDto.vocabulary = `## Technical Vocabulary
+
+### Development Concepts
+- **Advanced Techniques**: Sophisticated programming patterns and methodologies
+- **Real-world Example**: Practical implementation scenarios`;
+
+      const errors = await validate(processFileDto);
+      expect(errors.length).toBe(0);
+      expect(processFileDto.fileName).toBe('test-video-file');
+      expect(processFileDto.vocabulary).toContain('Advanced Techniques');
+    });
+
+    it('should create ProcessFileDto instance without vocabulary', async () => {
+      const processFileDto = new ProcessFileDto();
+      processFileDto.fileName = 'simple-test-file.srt';
+
+      const errors = await validate(processFileDto);
+      expect(errors.length).toBe(0);
+      expect(processFileDto.fileName).toBe('simple-test-file.srt');
+      expect(processFileDto.vocabulary).toBeUndefined();
+    });
+
+    it('should fail validation for ProcessFileDto with empty fileName', async () => {
+      const processFileDto = new ProcessFileDto();
+      processFileDto.fileName = '';
+
+      const errors = await validate(processFileDto);
+      expect(errors.length).toBeGreaterThan(0);
+      expect(errors[0].constraints).toHaveProperty('isNotEmpty');
+    });
+
+    it('should fail validation for ProcessFileDto with null fileName', async () => {
+      const processFileDto = new ProcessFileDto();
+      // @ts-expect-error - Intentionally setting to null for testing
+      processFileDto.fileName = null;
+
+      const errors = await validate(processFileDto);
+      expect(errors.length).toBeGreaterThan(0);
+      expect(errors[0].constraints).toHaveProperty('isNotEmpty');
+    });
+  });
+
   describe('SrtOutputDto validation', () => {
     it('should create and validate SrtOutputDto instance', async () => {
       const srtOutputDto = new SrtOutputDto();

@@ -1,7 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { SrtController } from './srt.controller';
 import { SRTService } from '../services/srt.service';
-import { ProcessSrtDto } from '../dto/process-srt.dto';
 import { ProcessFileDto } from '../dto/process-file.dto';
 import { SrtOutputDto } from '../dto/srt-output.dto';
 
@@ -65,31 +64,114 @@ describe('SrtController', () => {
   });
 
   describe('index', () => {
-    it('should handle SRT content', async () => {
+    it('should handle JSON content (application/json)', async () => {
       mockSRTService.processSrt.mockResolvedValue(mockResult);
 
-      const input: ProcessSrtDto = {
+      const input = {
+        srt: mockSrtContent,
+        vocabulary: 'Test vocabulary',
+      };
+
+      const result = await controller.index(input, 'application/json');
+
+      expect(service.processSrt).toHaveBeenCalledWith({
+        srt: mockSrtContent,
+        vocabulary: 'Test vocabulary',
+      });
+      expect(result).toEqual(mockResult);
+    });
+
+    it('should handle JSON without vocabulary in body', async () => {
+      mockSRTService.processSrt.mockResolvedValue(mockResult);
+
+      const input = {
         srt: mockSrtContent,
       };
 
-      const result = await controller.index(input);
-      const processIndexSpy = jest.spyOn(service, 'processSrt');
+      const result = await controller.index(input, 'application/json');
 
-      expect(processIndexSpy).toHaveBeenCalledWith(input);
+      expect(service.processSrt).toHaveBeenCalledWith({
+        srt: mockSrtContent,
+        vocabulary: undefined,
+      });
       expect(result).toEqual(mockResult);
+    });
+
+    it('should handle plain text content (text/plain)', async () => {
+      mockSRTService.processSrt.mockResolvedValue(mockResult);
+
+      const result = await controller.index(mockSrtContent, 'text/plain');
+
+      expect(service.processSrt).toHaveBeenCalledWith({
+        srt: mockSrtContent,
+      });
+      expect(result).toEqual(mockResult);
+    });
+
+    it('should throw error for text/plain with non-string body', async () => {
+      await expect(
+        controller.index({ notAString: true }, 'text/plain'),
+      ).rejects.toThrow(
+        'Expected plain text content for text/plain content-type',
+      );
+    });
+
+    it('should throw error for JSON without srt field', async () => {
+      await expect(
+        controller.index({ notSrt: 'content' }, 'application/json'),
+      ).rejects.toThrow('SRT content is required');
     });
 
     it('should handle errors from SRTService', async () => {
       mockSRTService.processSrt.mockRejectedValue(new Error('Service error'));
 
-      const input: ProcessSrtDto = {
+      const input = {
         srt: mockSrtContent,
       };
 
-      const processIndexSpy = jest.spyOn(service, 'processSrt');
+      await expect(controller.index(input, 'application/json')).rejects.toThrow(
+        'Service error',
+      );
+      expect(service.processSrt).toHaveBeenCalledTimes(1);
+    });
 
-      await expect(controller.index(input)).rejects.toThrow('Service error');
-      expect(processIndexSpy).toHaveBeenCalledTimes(1);
+    it('should throw error for invalid JSON body (null)', async () => {
+      await expect(controller.index(null, 'application/json')).rejects.toThrow(
+        'Invalid JSON body',
+      );
+    });
+
+    it('should throw error for invalid JSON body (string instead of object)', async () => {
+      await expect(
+        controller.index('invalid', 'application/json'),
+      ).rejects.toThrow('Invalid JSON body');
+    });
+
+    it('should throw error for non-string body with text/plain content type', async () => {
+      await expect(
+        controller.index({ notString: true }, 'text/plain'),
+      ).rejects.toThrow(
+        'Expected plain text content for text/plain content-type',
+      );
+    });
+
+    it('should handle undefined content-type header', async () => {
+      mockSRTService.processSrt.mockResolvedValue(mockResult);
+
+      const input = {
+        srt: mockSrtContent,
+      };
+
+      const result = await controller.index(
+        input,
+        undefined, // undefined content-type
+      );
+
+      expect(service.processSrt).toHaveBeenCalledWith({
+        srt: mockSrtContent,
+        vocabulary: undefined,
+      });
+      expect(result).toEqual(mockResult);
     });
   });
 
