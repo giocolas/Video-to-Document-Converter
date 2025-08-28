@@ -5,7 +5,13 @@ import {
   Headers,
   BadRequestException,
 } from '@nestjs/common';
-import { ApiOperation, ApiTags, ApiConsumes, ApiBody } from '@nestjs/swagger';
+import {
+  ApiOperation,
+  ApiTags,
+  ApiConsumes,
+  ApiBody,
+  ApiResponse,
+} from '@nestjs/swagger';
 import { ProcessSrtDto } from '../dto/process-srt.dto';
 import { ProcessFileDto } from '../dto/process-file.dto';
 import { SrtOutputDto } from '../dto/srt-output.dto';
@@ -37,6 +43,19 @@ export class SrtController {
           '1\n00:00:00,000 --> 00:00:05,000\nWelcome to our video tutorial',
       },
     },
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'SRT content processed successfully',
+    type: SrtOutputDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - invalid input data',
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'Internal server error',
   })
   async index(
     @Body() body: any,
@@ -84,6 +103,19 @@ export class SrtController {
 
   @Post('file')
   @ApiOperation({ summary: 'Index SRT content by file name' })
+  @ApiResponse({
+    status: 201,
+    description: 'SRT file processed successfully',
+    type: SrtOutputDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - invalid input data',
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'Internal server error',
+  })
   async indexFile(@Body() body: ProcessFileDto): Promise<SrtOutputDto> {
     return this.srtService.processFile(body);
   }
